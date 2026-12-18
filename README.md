@@ -1,0 +1,71 @@
+# Ani-Character Dynamics
+
+개인 연구용 작품별 캐릭터 구성 데이터. `data/parquet/cast_features.parquet` 한 행은 Bangumi 작품 하나에 등록된 캐릭터 한 명이다. 애니메이션 전체가 대상이라 일본 외 제작물과 성인 대상 항목도 포함된다. `nsfw`는 원천 표시이지 보증이 아니다.
+
+## 실행
+
+Python 3.11 이상. 프로젝트 루트에서 실행한다. 원본과 결과는 Git에서 제외된다. 첫 실행은 인터넷과 원본 약 540 MB 외에 결과 저장 공간이 필요하다.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python collect.py
+.venv/bin/python report.py
+.venv/bin/python analyze.py
+.venv/bin/python -m pytest -q
+```
+
+## 데이터 읽기
+
+```python
+import duckdb
+
+print(duckdb.sql("""
+    SELECT anime_id, title, count(*) AS cast_size,
+           count(*) FILTER (WHERE role='main') AS main_count,
+           count(height_cm) AS with_height
+    FROM 'data/parquet/cast_features.parquet'
+    WHERE nsfw = false
+    GROUP BY anime_id, title HAVING count(*) >= 5
+    ORDER BY cast_size DESC LIMIT 20
+"""))
+```
+
+`data/parquet/` 테이블:
+
+- `anime`: Bangumi type 2. `anime_id`는 subject ID, `platform`은 원천 코드, `done`은 시청 완료 등록 수다. `match_status`는 보조 카탈로그 매칭 결과다. `no_bridge`는 교차 ID 부재, `ambiguous`는 일대일 아님, `no_unique_catalog_id`는 MAL 단일 ID로 연결할 카탈로그 행이 없음이다.
+- `character`: role 1 캐릭터만 포함. 기체·조직 등 및 미확인 ID 제외. `anime_character`: 작품별 역할 main/support/guest. 충돌은 `role_codes`를 보존하고 역할은 null. 등록되지 않은 출연진은 관측 불가다.
+- `character_attribute`: 인포박스 단일 행에서 읽은 필드, 원본 키, 값과 정규화 수치. 다중 시점은 원문 유지. `cast_features`의 수치는 목록이며 단위는 cm, kg, 년이다. 원자료는 팬 편집 정보로 공식 설정을 보증하지 않는다.
+- `character_relation`: 양 끝이 수집 캐릭터인 관계. `relation_type`은 [Bangumi 코드](https://github.com/bangumi/common)이며 특정 작품 속 관계로 단정하지 않는다. `visual_mention`: 설명에서 추출한 색상 후보와 문자 오프셋. 다른 인물 묘사나 오탐이 가능해 통합표에서 제외했다.
+- `anime_tag`: 사용자 및 메타 태그. `genres`와 `settings`는 보고서 코드의 제한된 중국어 사전과 일치한 작품 태그로 서로 중첩 가능하다. `catalog`는 보조 작품 목록이며 `catalog_id`는 고정 버전 내 행 번호다. 제작사와 추가 배경 태그는 이 키로 연결한다.
+- `source_manifest`: 원본별 URL, 캐시 시각, SHA-256과 권리 정보. [Bangumi Archive](https://github.com/bangumi/Archive) 2026-12-15 공식 배포본은 재배포 권리 미확인. [Anime Offline Database](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27) by manami-project는 ODbL 1.0 + DbCL 1.0. [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) 구조화 데이터는 CC0. P4086과 P5732 연결만 사용하며 `data/raw/ids.json`에 쿼리와 결과를 보존한다. 이 파일을 지우면 최신 결과로 바뀔 수 있다. 이미지와 임베딩은 포함하지 않는다.
+
+## 품질과 해석
+
+`data/quality.json`은 고유 캐릭터 기준 원문 속성 결측률이다. 수치화 성공률과 다르다. `data/coverage.csv`는 출연 기록 없는 작품도 포함한다. `data/sample.csv`는 연대·플랫폼별 최대 5개씩 뽑은 100개 검토 표본이며 대표성 있는 무작위 표본은 아니다. `data/groups.csv`는 연대, 장르, 시청 완료 수별 작품과 출연 건수 기준 관측 수다. 다중 장르의 합계는 중복된다.
+
+잠재공간에는 작품명, 작품 ID, 장르, 배경 등을 입력하지 않고 나중에 비교 변수로 붙이는 편이 좋다. 결측을 0으로 바꾸지 말고, 동일 캐릭터의 시즌 간 반복과 인기작의 높은 등록률을 고려한다. 작품별 관찰 분포는 제작자의 선택 의도나 시간에 따른 상태 전이를 직접 보여주지 않는다.
+
+## 3D 캐릭터 지도
+
+분석 완료 후 루트에서 아래 명령을 실행한다. 생성 데이터는 Git에서 제외되며 로컬 연구용이다.
+
+```sh
+.venv/bin/python export_map.py
+npm ci --prefix web
+web/node_modules/.bin/vite web --host 127.0.0.1
+```
+
+32차원 설명 벡터를 PCA 3축으로 투영한다. 드래그로 회전하고 휠이나 핀치로 확대한다. 점에 마우스를 올리거나 탭하면 지도에 있는 공동 출연진이 연결된다. 클릭으로 고정하고 빈 공간을 누르면 해제된다. 원문 캐릭터명과 작품명으로 검색할 수 있다. 머리색은 인포박스를 우선하며 단일 색상 후보만 표시한다. 작고 흐린 회색 점은 머리색 미확인이다.
+
+## 작품 배치 분석
+
+`data/analysis/characters.parquet`는 고유 캐릭터별 설명문 좌표다. 원문에서 알려진 이름과 제목(두 글자 이상)을 제거한 뒤 공백 제외 30자 이상인 설명에 문자 2그램 TF-IDF와 32차원 Truncated SVD를 적용하고 단위 벡터로 만든다. 관계망의 `recorded_degree`는 방향과 중복을 무시한 이웃 수로 좌표에 섞지 않는다. 0은 등록 관계가 없다는 뜻이다. 좌표가 이미 있고 원본과 설정이 그대로라면 `analyze.py --reuse-vectors`로 비교만 반복한다.
+
+`works.csv`는 연도·플랫폼이 알려지고 등록 주연의 80% 이상이 좌표를 가지며 사용 가능한 주연이 4~20명인 작품 대상이다. 같은 10년대·플랫폼의 좌표가 있는 고유 주연 집합이 사용 인원의 5배 이상이어야 한다. 실제 인물도 후보에 포함한다. 작품별 시드로 같은 인원을 비복원 균등 추출한 조합 199개와 비교한다.
+
+- `distance`: 모든 쌍의 평균 유클리드 거리. `effective_dim`: 중심화한 좌표의 분산 고윳값으로 계산한 참여비. `h1`: Vietoris-Rips 필트레이션의 1차 지속 구간 길이 합이다. 0은 검출된 고리가 없다는 의미다.
+- `_null`은 무작위 평균, `_p`는 양측 순위 확률(양쪽 꼬리 중 작은 값에 2를 곱함), `_q`는 지표별 전체 작품에 적용한 Benjamini-Hochberg 보정값이다. 최소 p는 0.01이며 시리즈 간 의존성이 있어 탐색용이다.
+- `gibbs.csv`는 전체와 20작품 이상 장르별로 관측 조합 하나와 대조 조합 199개 중 선택 확률이 `exp(beta * distance)`에 비례한다고 놓은 조건부 로짓 추정치다. 계수 범위는 [-100, 100]. 음수는 더 가까운 배치를 뜻한다. 장르 중복을 허용하며 대조군은 장르로 제한하지 않는다. 개별 캐릭터의 선호와 상호작용을 분리한 인과 모형은 아니다.
+
+이 좌표는 성격·동기나 영상 외형을 측정하지 않는다. 언어, 편집 문체, 설명 길이, 등장인물 별칭과 세계관 용어가 남아 작품 내 거리를 줄일 수 있다. 국가·장르·프랜차이즈를 통제하지 않았으며 설명이 부족한 작품에는 일반화할 수 없다.
