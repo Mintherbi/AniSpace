@@ -2,7 +2,7 @@
 name = "ani-character-dynamics"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["duckdb==1.4.3", "pyarrow==22.0.0", "numpy==2.3.5", "scipy==1.16.3", "scikit-learn==1.7.2", "gudhi==3.11.0"]
+dependencies = ["duckdb==1.4.3", "pyarrow==22.0.0", "numpy==2.3.5", "scipy==1.16.3", "scikit-learn==1.7.2", "gudhi==3.11.0", "umap-learn==0.5.9.post2"]
 
 [project.optional-dependencies]
 test = ["pytest==9.0.2"]

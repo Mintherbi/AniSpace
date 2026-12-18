@@ -1,0 +1,66 @@
+const messages = {
+  '언어':['Language','言語'], '3D 캐릭터 지도':['3D Character Map','3Dキャラクターマップ'],
+  '3차원 캐릭터 지도':['3D character map','3Dキャラクターマップ'], '캐릭터 지도':['Character map','キャラクターマップ'],
+  '캐릭터 또는 작품 검색':['Search characters or titles','キャラクター・作品を検索'], '검색 결과 없음':['No results','検索結果なし'],
+  '데이터 정보':['About the data','データについて'], '지도 데이터':['Map data','マップデータ'],
+  '작품별 분산 순위':['Cast variance ranking','作品別の分散ランキング'], '좌표 불러오는 중…':['Loading coordinates…','座標を読み込み中…'],
+  '지도를 불러오지 못했습니다.':['Could not load the map.','マップを読み込めませんでした。'],
+  '색상 기준':['Color by','色分け'], '머리색':['Hair color','髪色'], '성별':['Gender','性別'], '출연 작품 수':['Title count','出演作品数'], '배역':['Role','役割'], '범례':['Legend','凡例'],
+  '확대':['Zoom in','拡大'], '축소':['Zoom out','縮小'], '시점 초기화':['Reset view','視点をリセット'], '자동 회전':['Auto-rotate','自動回転'],
+  '캐릭터 정보':['Character details','キャラクター情報'], '닫기':['Close','閉じる'], '캐릭터 정보 닫기':['Close character details','キャラクター情報を閉じる'],
+  '순위 닫기':['Close ranking','ランキングを閉じる'], '작품 중심까지의 평균 제곱 거리 · 전체 배역 기준':['Mean squared distance to the cast center · All roles','作品の重心からの平均二乗距離 · 全配役'],
+  '분산 공간':['Coordinate space','座標空間'], '원본 32D':['Original 32D','元の32次元'], '지도 3D':['Map 3D','マップ3次元'],
+  '최소 좌표 인원':['Minimum mapped cast','最小マップ人数'], '{n}명 이상':['{n}+ mapped','{n}人以上'],
+  '순위':['Rank','順位'], '작품':['Title','作品'], '좌표 보유 인원 / 등록 인원':['Mapped / registered characters','座標あり / 登録人数'], '좌표/등록':['Mapped / All','座標/登録'], '분산 ↓':['Variance ↓','分散 ↓'],
+  '이전 페이지':['Previous page','前のページ'], '다음 페이지':['Next page','次のページ'],
+  '전체':['All','すべて'], '검정':['Black','黒'], '갈색':['Brown','茶'], '금색':['Gold','金'], '노랑':['Yellow','黄'], '주황':['Orange','オレンジ'], '빨강':['Red','赤'], '분홍':['Pink','ピンク'], '보라':['Purple','紫'], '파랑':['Blue','青'], '초록':['Green','緑'], '흰색':['White','白'], '은색':['Silver','銀'], '회색':['Gray','グレー'], '미확인':['Unknown','不明'],
+  '주연':['Main','主役'], '조연':['Supporting','脇役'], '카메오':['Cameo','ゲスト'], '남성':['Male','男性'], '여성':['Female','女性'], '기타':['Other','その他'],
+  '1편':['1 title','1作品'], '2~3편':['2–3 titles','2～3作品'], '4~9편':['4–9 titles','4～9作品'], '10편 이상':['10+ titles','10作品以上'],
+  '나이':['Age','年齢'], '생일':['Birthday','誕生日'], '혈액형':['Blood type','血液型'], '키':['Height','身長'], '체중':['Weight','体重'], '눈 색':['Eye color','瞳の色'], '머리 모양':['Hairstyle','髪型'], '직업':['Occupation','職業'], '소속':['Affiliation','所属'], '학교':['School','学校'], '출신':['Origin','出身'], '종족':['Species','種族'], '신분':['Identity','身分'], '성격':['Personality','性格'], '가족':['Family','家族'],
+  '캐릭터':['characters','人'], '작품 수':['titles','作品'], '좌표':['Mapped','座標あり'], '프로필':['profile','プロフィール'], '추정':['estimated','推定'],
+  '함께 출연 {n}명':['Co-stars: {n}','共演者 {n}人'], '외 {n}편':['+{n} more','ほか{n}作品'], '출연작 {n}편':['Credits: {n}','出演作品 {n}件'],
+  '사진 없음':['No photo','写真なし'], '프로필 사진':['profile photo','プロフィール画像'], '작품 · {n}명':['Title · Cast: {n}','作品 · {n}人'], '{n}편':['{n} titles','{n}作品'],
+  '머리색은 프로필 명시 {a}명, 설명에서 추출한 후보 {b}명입니다. 후보는 오탐이 있을 수 있습니다. 미확인 {c}명은 작은 회색 점입니다.':['Hair color is listed for {a} characters and estimated from descriptions for {b}. Estimates may be incorrect. Small gray dots indicate {c} unknowns.','髪色はプロフィールに記載があるものが{a}人、説明文からの推定が{b}人です。推定には誤りがあり得ます。不明な{c}人は小さな灰色の点です。'],
+  '좌표계':['Projection','座標系'],
+  '32차원 설명 벡터를 PCA는 전체 분산, UMAP은 가까운 이웃 중심으로 표시합니다. 두 지도의 거리와 분산 수치는 직접 비교할 수 없습니다.':['PCA emphasizes overall variance in 32D description vectors, while UMAP emphasizes local neighborhoods. Distances and variances are not comparable across maps.','32次元の説明ベクトルをPCAは全体の分散、UMAPは近傍関係を重視して表示します。両マップの距離や分散の数値は直接比較できません。'],
+  '선은 지도에 있는 캐릭터 중 한 작품 이상에 함께 등록된 상대를 나타냅니다. 캐릭터 간 친밀도나 실제 대화를 의미하지 않습니다.':['Lines connect characters listed in at least one shared title. They do not indicate closeness or dialogue.','線は同じ作品に登録されたキャラクター同士を結びます。親密さや実際の会話を示すものではありません。']
+}
+
+const selector = document.querySelector('#language')
+const languages = ['en','ja','ko']
+let locale = 'ko'
+try { locale = localStorage.getItem('anispace.language') || locale } catch {}
+if (!languages.includes(locale)) locale = 'ko'
+export const format = value => value.toLocaleString(locale)
+export function t(key, params = {}) {
+  const template = messages[key]?.[languages.indexOf(locale)] ?? key
+  return template.replace(/\{(\w+)\}/g, (_, name) => params[name])
+}
+
+const bindings = []
+const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+while (walker.nextNode()) {
+  const node = walker.currentNode
+  const key = node.data.trim()
+  if (Object.hasOwn(messages,key)) bindings.push(() => {node.data = t(key)})
+}
+for (const element of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
+  for (const attr of ['aria-label','title','placeholder']) {
+    const key = element.getAttribute(attr)
+    if (key) bindings.push(() => element.setAttribute(attr,t(key)))
+  }
+}
+function translate() {
+  selector.value = locale
+  document.documentElement.lang = locale
+  document.title = `AniSpace | ${t('3D 캐릭터 지도')}`
+  bindings.forEach(update => update())
+  for (const option of document.querySelectorAll('#minimum option')) option.textContent = t('{n}명 이상',{n:option.value})
+  window.dispatchEvent(new Event('languagechange'))
+}
+selector.onchange = () => {
+  locale = selector.value
+  try { localStorage.setItem('anispace.language',locale) } catch {}
+  translate()
+}
+translate()

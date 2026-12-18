@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import {format, t} from './i18n.js'
+import { setupRanking } from './ranking.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createIcons, Orbit, Search, Info, ChevronDown, Plus, Minus, Scan, Rotate3d, X, ArrowUpRight } from 'lucide'
 
@@ -13,7 +15,6 @@ const palette = {
   blue:['파랑','#549dff'], green:['초록','#59e598'], white:['흰색','#ffffff'], silver:['은색','#cfdeee'],
   gray:['회색','#91969e'], unknown:['미확인','#8d9ba7']
 }
-const format = value => value.toLocaleString('ko-KR')
 const map = el('#map'), tip = el('#tip'), input = el('input'), results = el('#results')
 el('#info').onclick = () => el('dialog').showModal()
 el('dialog button').onclick = () => el('dialog').close()
@@ -30,7 +31,8 @@ async function start() {
   const blob = await response.blob()
   const compressed = new Uint8Array(await blob.slice(0,1).arrayBuffer())[0] === 31
   const stream = compressed ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream()
-  const [points, works] = await new Response(stream).json()
+  const [points, works, umap] = await new Response(stream).json()
+  const projection = el('#projection')
   const memberships = points.map(() => [])
   works.forEach((work, index) => work[2].forEach(cid => memberships[cid].push(index)))
   const counts = {all:points.length}
@@ -43,8 +45,13 @@ async function start() {
     kinds.push(key === 'unknown' ? 0 : key === 'black' ? 2 : 1)
   }
   const explicit = points.filter(point => point[6]).length
-  el('#counts').innerHTML = `<b>${format(points.length)}</b> 캐릭터 <b>${format(works.length)}</b> 작품`
-  el('#sources').textContent = `머리색은 프로필 명시 ${explicit}명, 설명에서 추출한 후보 ${format(points.length-counts.unknown-explicit)}명입니다. 후보는 오탐이 있을 수 있습니다. 미확인 ${format(counts.unknown)}명은 작은 회색 점입니다.`
+  function localizeSummary() {
+    el('#counts').innerHTML = `<b>${format(points.length)}</b> ${t('캐릭터')} <b>${format(works.length)}</b> ${t('작품 수')}`
+    el('#sources').textContent = t('머리색은 프로필 명시 {a}명, 설명에서 추출한 후보 {b}명입니다. 후보는 오탐이 있을 수 있습니다. 미확인 {c}명은 작은 회색 점입니다.', {
+      a:format(explicit), b:format(points.length-counts.unknown-explicit), c:format(counts.unknown)
+    })
+  }
+  localizeSummary()
   const renderer = new THREE.WebGLRenderer({alpha:true, antialias:true})
   const canvas = renderer.domElement
   map.append(canvas)
@@ -60,16 +67,16 @@ async function start() {
   attr('tint',colors,3)
   attr('kind',kinds,1)
   attr('visiblePoint',new Float32Array(points.length).fill(1),1)
-  const uniforms = {pixel:{value:1}, fade:{value:1}, zoom:{value:1}}
+  const uniforms = {pixel:{value:1}, fade:{value:1}, zoom:{value:1}, isolated:{value:0}}
   const material = new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
     vertexShader:`attribute vec3 tint; attribute float kind,visiblePoint;
-      uniform float pixel,zoom; varying vec3 rgb; varying float type,opacity;
+      uniform float pixel,zoom,isolated; varying vec3 rgb; varying float type,opacity;
       void main(){
         vec4 pos=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*pos;
         float scale=clamp(zoom/-pos.z,.55,2.6);
-        gl_PointSize=pixel*(kind==0.?2.25:7.5)*scale;
-        type=kind; rgb=tint; opacity=visiblePoint*(kind==0.?clamp(scale*.55,.14,.85):1.);
+        gl_PointSize=pixel*(kind==0.?mix(2.25,8.,isolated):mix(7.5,10.,isolated))*scale;
+        type=kind; rgb=tint; opacity=visiblePoint*(kind==0.?clamp(scale*.55+isolated,.14,.9):1.);
       }`,
     fragmentShader:`uniform float fade; varying vec3 rgb; varying float type,opacity;
       void main(){
@@ -106,7 +113,7 @@ async function start() {
     if (index < 0) return
     selected = index
     const point = points[index], group = memberships[index]
-    const others = new Set(group.flatMap(work => works[work][2]))
+    const others = new Set(activeWork ? activeWork[2] : group.flatMap(work => works[work][2]))
     others.delete(index)
     const center = vector(index), ends = [...others].map(vector)
     links.geometry.dispose()
@@ -119,9 +126,9 @@ async function start() {
     canvas.style.cursor = 'pointer'
     tip.hidden = false
     el('#tip b').textContent = point[1]
-    el('#tip p').textContent = group.slice(0,3).map(work => works[work][0]).join(' · ') + (group.length>3 ? ` 외 ${group.length-3}편` : '')
-    const hair = palette[point[5] || 'unknown'][0] + (!point[5] ? '' : point[6] ? ' (프로필)' : ' (추정)')
-    el('#tip small').textContent = `머리색 ${hair}  ·  함께 출연 ${others.size}명`
+    el('#tip p').textContent = activeWork ? activeWork[0] : group.slice(0,3).map(work => works[work][0]).join(' · ') + (group.length>3 ? ' '+t('외 {n}편',{n:group.length-3}) : '')
+    const hair = t(palette[point[5] || 'unknown'][0]) + (point[5] ? ` (${t(point[6]?'프로필':'추정')})` : '')
+    el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(others.size)})}`
   }
   function select(index) {
     pending = null
@@ -133,32 +140,33 @@ async function start() {
     const [id,name,,,,color,explicit,details] = points[index]
     const credits = memberships[index].map(workIndex => {
       const [title,,cast,parts,year] = works[workIndex]
-      return {title,year,role:roles[parts[cast.indexOf(index)]]}
+      const role = roles[parts[cast.indexOf(index)]]
+      return {title,year,role:role && t(role)}
     }).sort((first,second)=>(second.year||0)-(first.year||0))
     const peers = new Set(memberships[index].flatMap(work => works[work][2]))
     el('#character-name').textContent = name || `#${id}`
-    el('#co-stars').textContent = `함께 출연 ${format(peers.size-1)}명`
+    el('#co-stars').textContent = t('함께 출연 {n}명',{n:format(peers.size-1)})
     el('#profile a').href = `https://bgm.tv/character/${id}`
     const portrait = el('#portrait')
     const image = new Image()
-    image.alt = `${name} 프로필 사진`
+    image.alt = `${name} ${t('프로필 사진')}`
     image.referrerPolicy = 'no-referrer'
-    image.onerror = () => { if(portrait.contains(image)) portrait.textContent = '사진 없음' }
+    image.onerror = () => { if(portrait.contains(image)) portrait.textContent = t('사진 없음') }
     portrait.replaceChildren(image)
     image.src = `https://api.bgm.tv/v0/characters/${id}/image?type=medium`
     const facts = el('#profile dl')
     facts.replaceChildren()
     for(const [key,label] of Object.entries(fields)) {
       let value = details[key]?.join(' · ')
-      if(key==='gender') value = ({男:'남성',女:'여성'})[value] || value
-      if(key==='hair_color' && color) value = palette[color][0] + (explicit ? '' : ' (추정)')
+      if(key==='gender') value = ({男:t('남성'),女:t('여성')})[value] || value
+      if(key==='hair_color' && color) value = t(palette[color][0]) + (explicit ? '' : ` (${t('추정')})`)
       if(!value) continue
       const term = document.createElement('dt'), description = document.createElement('dd')
-      term.textContent = label
+      term.textContent = t(label)
       description.textContent = value
       facts.append(term,description)
     }
-    el('#profile h3').textContent = `출연작 ${credits.length}편`
+    el('#profile h3').textContent = t('출연작 {n}편',{n:credits.length})
     el('#profile ul').replaceChildren(...credits.map(({title,year,role})=>{
       const item = document.createElement('li'), meta = document.createElement('small')
       item.textContent = title
@@ -170,27 +178,108 @@ async function start() {
     el('.profile-body').scrollTop = 0
   }
   el('#profile button').onclick = clear
-  function applyFilter(key, cast) {
+  let activeWork = null
+  const colorKeys = []
+  const mode = el('#color-mode')
+  const palettes = {
+    hair:palette,
+    gender:{male:['남성','#47c7ef'],female:['여성','#fc9477'],other:['기타','#c0a1ff'],unknown:palette.unknown},
+    credits:{one:['1편','#66aaff'],few:['2~3편','#50e6c6'],several:['4~9편','#ffca51'],many:['10편 이상','#fc6b93']},
+    role:{main:['주연','#ffca51'],support:['조연','#50e6c6'],guest:['카메오','#b38eff'],unknown:palette.unknown}
+  }
+  const highest = []
+  for (const work of works) work[2].forEach((index, slot) => {
+    const role = work[3][slot]
+    if(role && (!highest[index] || role==='main' || highest[index]==='guest')) highest[index]=role
+  })
+  function applyFilter(key) {
     clear()
     filter = key
-    points.forEach((point,index) => visibility.array[index] = Number(cast ? cast.has(index) : key==='all' || (point[5]||'unknown')===key))
+    points.forEach((point,index) => visibility.array[index] = Number(colorKeys[index] !== null && (key==='all' || colorKeys[index]===key)))
     visibility.needsUpdate = true
     for (const button of el('#legend').children) button.setAttribute('aria-pressed', String(button.dataset.key===key))
   }
-  for (const [key,[label,hex]] of Object.entries({all:['전체','#79f8d1'],...palette})) {
-    const button = document.createElement('button')
-    button.dataset.key = key
-    button.innerHTML = `<i style="background:${hex}"></i>${label}<span>${format(counts[key]||0)}</span>`
-    button.onclick = () => {input.value='';applyFilter(filter===key?'all':key);if(innerWidth<700) collapse(true)}
-    el('#legend').append(button)
+  function recolor() {
+    const scheme = palettes[mode.value]
+    const cast = activeWork && new Map(activeWork[2].map((index,slot)=>[index,activeWork[3][slot]]))
+    const totals = {all:cast ? cast.size : points.length}
+    const tints = Object.fromEntries(Object.entries(scheme).map(([key,entry]) => [key,new THREE.Color(entry[1])]))
+    points.forEach((point,index)=>{
+      colorKeys[index] = null
+      if(cast && !cast.has(index)) return
+      let key = point[5] || 'unknown'
+      if(mode.value==='gender') {
+        const gender = point[7].gender?.join('')
+        key = !gender?'unknown':gender==='男'?'male':gender==='女'?'female':'other'
+      } else if(mode.value==='credits') {
+        const count = memberships[index].length
+        key = count===1?'one':count<=3?'few':count<=9?'several':'many'
+      } else if(mode.value==='role') key = (cast ? cast.get(index) : highest[index]) || 'unknown'
+      totals[key] = (totals[key]||0)+1
+      colorKeys[index] = key
+      tints[key].toArray(geometry.attributes.tint.array,index*3)
+      kinds[index] = key==='unknown' ? 0 : key==='black' ? 2 : 1
+    })
+    geometry.attributes.kind.array.set(kinds)
+    geometry.attributes.kind.needsUpdate = geometry.attributes.tint.needsUpdate = true
+    el('#legend').replaceChildren()
+    for (const [key,[label,hex]] of Object.entries({all:['전체','#79f8d1'],...scheme})) {
+      const button = document.createElement('button')
+      button.dataset.key = key
+      button.dataset.label = label
+      button.innerHTML = `<i style="background:${hex}"></i>${t(label)}<span>${format(totals[key]||0)}</span>`
+      button.onclick = () => {applyFilter(filter===key?'all':key);if(innerWidth<700) collapse(true)}
+      el('#legend').append(button)
+    }
+    applyFilter('all')
   }
-  function reset() {
+  mode.onchange = () => {recolor();collapse(false)}
+  function selectWork(work) {
+    reset(work)
+    if(innerWidth<700) collapse(true)
+  }
+  setupRanking(works,(work,space)=>{
+    if(space==='6' || space==='9') {
+      const next = space==='9' ? 'umap' : 'pca'
+      if(projection.value!==next) {
+        projection.value=next
+        changeProjection()
+      }
+    }
+    selectWork(work)
+  })
+  function changeProjection() {
+    const pinned = locked ? selected : -1
+    pending = null
+    clear()
+    const nonlinear = projection.value==='umap'
+    points.forEach((point,index)=>{
+      const source = nonlinear ? umap[index] : point
+      for(let axis=0;axis<3;axis++) positions[index*3+axis]=source[axis+(nonlinear?0:2)]/100000
+    })
+    geometry.attributes.position.array.set(positions)
+    geometry.attributes.position.needsUpdate=true
+    geometry.computeBoundingSphere()
+    updateStats()
+    frame()
+    if(pinned>=0) select(pinned)
+  }
+  projection.onchange=changeProjection
+  projection.disabled=false
+  function reset(work=null) {
     controls.autoRotate = false
     el('#spin').setAttribute('aria-pressed','false')
-    input.value = ''
+    activeWork = work
+    uniforms.isolated.value = work ? 1 : 0
+    input.value = work ? work[0] : ''
+    updateStats()
     results.hidden = true
-    applyFilter('all')
-    controls.target.set(.08,.16,0)
+    recolor()
+    frame()
+  }
+  function frame() {
+    if(projection.value==='umap') controls.target.set(0,0,0)
+    else controls.target.set(.08,.16,0)
     const distance = Math.max(2.22, 2.08/camera.aspect)
     uniforms.zoom.value = distance * (innerWidth<700 ? .78 : 1)
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(.34,.51,1).normalize(),distance)
@@ -208,7 +297,7 @@ async function start() {
   window.addEventListener('resize',resize)
   controls.addEventListener('change',()=>{dirty=true})
   resize()
-  el('#reset').onclick = reset
+  el('#reset').onclick = () => reset()
   function zoom(scale) {
     camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target)
     controls.update()
@@ -231,7 +320,7 @@ async function start() {
       if(Math.abs(projected.z)>1) continue
       const dx = (projected.x+1)*rect.width/2-cursorX, dy = (1-projected.y)*rect.height/2-cursorY
       const distance = dx*dx+dy*dy
-      const radius = event.pointerType==='touch'?15:kinds[index]?5:3
+      const radius = event.pointerType==='touch'?15:activeWork?7:kinds[index]?5:3
       const score = distance/(kinds[index]?5:1)
       if(distance<radius*radius && score<best){best=score;hit=index}
     }
@@ -260,7 +349,7 @@ async function start() {
     const query=normalize(input.value)
     results.replaceChildren()
     results.hidden=!query
-    if(!query){applyFilter('all');return}
+    if(!query){reset();return}
     for(const [list,isWork] of [[names,false],[titles,true]]) {
       let count=0
       for(let index=0;index<list.length && count<5;index++) {
@@ -269,13 +358,13 @@ async function start() {
         const button=document.createElement('button')
         const detail=document.createElement('small')
         button.textContent=isWork?works[index][0]:points[index][1]
-        detail.textContent=isWork?`작품 · ${works[index][2].length}명`:works[memberships[index][0]][0]
+        detail.textContent=isWork?t('작품 · {n}명',{n:works[index][2].length}):works[memberships[index][0]][0]
         button.append(detail)
         button.onclick=()=>{
-          reset()
-          input.value=isWork?works[index][0]:points[index][1]
-          if(isWork) applyFilter('work',new Set(works[index][2]))
+          if(isWork) selectWork(works[index])
           else {
+            reset()
+            input.value=points[index][1]
             const offset=camera.position.clone().sub(controls.target)
             controls.target.copy(vector(index))
             camera.position.copy(controls.target).addScaledVector(offset,.7)
@@ -285,8 +374,21 @@ async function start() {
         results.append(button)
       }
     }
-    if(!results.childElementCount) results.textContent='검색 결과 없음'
+    if(!results.childElementCount) results.textContent=t('검색 결과 없음')
   }
+  function updateStats() {
+    const work = activeWork
+    const axis = projection.value==='umap' ? 9 : 6
+    el('#work-stats').textContent = work ? `${t('좌표')} ${work[2].length}/${work[7]} · 32D ${work[5].toFixed(4)} · ${projection.value.toUpperCase()} ${work[axis].toFixed(4)}` : ''
+  }
+  window.addEventListener('languagechange',()=>{
+    localizeSummary()
+    updateStats()
+    for(const button of el('#legend').children) button.querySelector('i').nextSibling.data = t(button.dataset.label)
+    if(locked) select(selected)
+    else if(selected>=0) clear()
+    if(!results.hidden) input.oninput()
+  })
   input.onkeydown=event=>{if(event.key==='Enter')results.querySelector('button')?.click()}
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){clear();results.hidden=true}})
   el('#loading').hidden=true
@@ -308,4 +410,9 @@ async function start() {
     tip.style.top=`${Math.max(map.offsetTop+5,Math.min(innerHeight-tip.offsetHeight-8,top-tip.offsetHeight-12))}px`
   })
 }
-start().catch(error=>{console.error(error);el('#loading').textContent='지도를 불러오지 못했습니다.'})
+start().catch(error=>{
+  console.error(error)
+  const failed = () => {el('#loading').textContent=t('지도를 불러오지 못했습니다.')}
+  failed()
+  window.addEventListener('languagechange',failed)
+})
