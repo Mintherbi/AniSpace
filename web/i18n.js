@@ -2,6 +2,8 @@ import titles from './titles.json'
 import characters from './characters.json'
 
 const messages = {
+  '출연작별 점구름':['Cast by title','作品別の点群'],
+  '지도에 표시된 출연작이 없습니다.':['No mapped titles.','マップ上に出演作品がありません。'],
   '머리색으로 시작하며 미확인은 회색입니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.':['Points start with hair colors, gray if unknown. Selecting a point sends its ID to Bangumi, saves the average portrait color in this browser and highlights co-stars.','初期色は髪色で、不明な場合は灰色です。点を選ぶとIDをBangumiに送り、画像の平均色をこのブラウザに保存して共演者を強調します。'],
   '공개 프로필 없음':['No public profile','公開プロフィールなし'],
   '작품 검색':['Search anime','作品検索'],

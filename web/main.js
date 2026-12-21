@@ -36,7 +36,7 @@ async function readMap(blob) {
   return new Response(stream).json()
 }
 
-function start([points, works, umap], casts = works.map(work=>work[2])) {
+function start([points, works, umap], casts = works.map(work=>work[2]), subjectIds = []) {
   if (!points.length || (!publicCloud && !works.length) || umap.length !== points.length) throw Error('Invalid map')
   const projection = el('#projection')
   const memberships = points.map(() => [])
@@ -122,10 +122,56 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
   let selected = -1, locked = false, dragging = false, origin, dirty = true, filter = 'all'
   const visibility = geometry.attributes.visiblePoint
   let lookup, publicWorks = []
+  const plots = el('#cast-plots')
+  function labelPlots() {
+    const titles = new Map(publicWorks.map(work=>[work.id,work.name || work.name_cn]))
+    if (!plots.children.length) plots.textContent = t('지도에 표시된 출연작이 없습니다.')
+    for (const plot of plots.children) {
+      const work = Number(plot.dataset.work)
+      const id = subjectIds[work]
+      const name = publicCloud ? localizedTitle(id,titles.get(id) || `#${id}`) : workTitle(works[work])
+      plot.firstChild.textContent = plot.title = name
+      plot.lastChild.textContent = `${projection.value.toUpperCase()} · ${format(casts[work].length)} ${t('캐릭터')}`
+    }
+  }
+  function showPlots(index) {
+    const rotation = camera.quaternion.clone().invert()
+    plots.replaceChildren(...memberships[index].map(work=>{
+      const plot = document.createElement('div')
+      plot.dataset.work = work
+      const preview = document.createElement('canvas')
+      preview.width = 400
+      preview.height = 200
+      const ctx = preview.getContext('2d')
+      ctx.scale(2,2)
+      const cast = casts[work]
+      const coords = cast.map(cid=>vector(cid).applyQuaternion(rotation))
+      const bounds = new THREE.Box3().setFromPoints(coords)
+      const center = bounds.getCenter(new THREE.Vector3())
+      const size = bounds.getSize(new THREE.Vector3())
+      const scale = Math.min(180/size.x,80/size.y,1e6)
+      function dot(point,radius,color) {
+        ctx.beginPath()
+        ctx.arc(100+(point.x-center.x)*scale,50-(point.y-center.y)*scale,radius,0,2*Math.PI)
+        ctx.fillStyle = color
+        ctx.fill()
+      }
+      coords.forEach(point=>dot(point,3,'#99b9d4cc'))
+      const focus = coords[cast.indexOf(index)]
+      dot(focus,7,'#090c0e')
+      dot(focus,5,'#79f8d1')
+      plot.append(document.createElement('b'),preview,document.createElement('small'))
+      return plot
+    }))
+    labelPlots()
+    plots.scrollLeft = 0
+    el('#cast-clouds').hidden = false
+  }
   function clear() {
     lookup?.abort()
     locked = false
     profile.hidden = true
+    el('#cast-clouds').hidden = true
     el('#portrait').replaceChildren()
     selected = -1
     links.visible = markers.visible = false
@@ -170,6 +216,7 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(peerCount)})}`
   }
   function translateProfile(index) {
+    labelPlots()
     const [id,original] = points[index]
     const name = characterName(id,original)
     el('#character-name').textContent = name
@@ -287,6 +334,7 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     if(index < 0) return
     locked = true
     tip.hidden = true
+    showPlots(index)
     if(innerWidth < 700) collapse(true)
     if (publicCloud) return publicProfile(index)
     const [id,name,,,,color,explicit,details] = points[index]
@@ -416,7 +464,10 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     updateStats()
     frame()
     if(pinned>=0) {
-      if (publicCloud) highlight(pinned)
+      if (publicCloud) {
+        highlight(pinned)
+        showPlots(pinned)
+      }
       else select(pinned)
     }
   }
@@ -595,10 +646,11 @@ async function launch() {
   if (publicCloud) {
     document.body.classList.add('cloud')
     el('#browse').hidden = false
-    const response = await fetch('./cloud.json.gz?v=2')
+    const response = await fetch('./cloud.json.gz?v=3')
     if (!response.ok) throw Error(`Cloud HTTP ${response.status}`)
-    const {rows,casts} = await readMap(await response.blob())
-    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7))], casts)
+    const {rows,casts,subjectIds} = await readMap(await response.blob())
+    if (subjectIds?.length !== casts.length) throw Error('Invalid cloud subject IDs')
+    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7))], casts, subjectIds)
   }
   if (import.meta.env.PROD && !local) return setupCatalog()
   if (local) {

@@ -9,5 +9,7 @@ const rows = points.map(([id,,x,y,z,hair],index) => {
   if (id <= 0 || !row.every(Number.isSafeInteger)) throw Error(`Invalid point ${index}`)
   return [...row,hair]
 })
-const casts = works.map(work => work[2]).filter(cast => cast.length > 1)
-writeFileSync('dist/cloud.json.gz',gzipSync(JSON.stringify({rows,casts})))
+const mapped = works.filter(work => work[2].length)
+const casts = mapped.map(work => work[2])
+const subjectIds = mapped.map(work => work[8])
+writeFileSync('dist/cloud.json.gz',gzipSync(JSON.stringify({rows,casts,subjectIds})))
