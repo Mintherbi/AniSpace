@@ -1,4 +1,4 @@
-import {readFileSync, writeFileSync} from 'node:fs'
+import {copyFileSync, readFileSync, writeFileSync} from 'node:fs'
 import {gunzipSync, gzipSync} from 'node:zlib'
 
 const [points,works,umap] = JSON.parse(gunzipSync(readFileSync('public/map.json.gz')))
@@ -12,4 +12,6 @@ const rows = points.map(([id,,x,y,z,hair],index) => {
 const mapped = works.filter(work => work[2].length)
 const casts = mapped.map(work => work[2])
 const subjectIds = mapped.map(work => work[8])
-writeFileSync('dist/cloud.json.gz',gzipSync(JSON.stringify({rows,casts,subjectIds})))
+const variances = mapped.map(work => [work[6],work[9]])
+writeFileSync('dist/cloud.json.gz',gzipSync(JSON.stringify({rows,casts,subjectIds,variances})))
+copyFileSync('public/plots.json.gz','dist/assets/plots.json.gz')

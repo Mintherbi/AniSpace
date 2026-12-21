@@ -2,6 +2,8 @@ import titles from './titles.json'
 import characters from './characters.json'
 
 const messages = {
+  '분산 분포':['Variance distribution','分散の分布'],
+  '전체 작품 분산 분포 · 2명 이상 · 민트색은 이 작품':['Variance across titles with at least two mapped characters · Mint marks this title','座標のあるキャラクターが2人以上の全作品の分散分布 · ミント色はこの作品'],
   '출연작별 점구름':['Cast by title','作品別の点群'],
   '지도에 표시된 출연작이 없습니다.':['No mapped titles.','マップ上に出演作品がありません。'],
   '머리색으로 시작하며 미확인은 회색입니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.':['Points start with hair colors, gray if unknown. Selecting a point sends its ID to Bangumi, saves the average portrait color in this browser and highlights co-stars.','初期色は髪色で、不明な場合は灰色です。点を選ぶとIDをBangumiに送り、画像の平均色をこのブラウザに保存して共演者を強調します。'],

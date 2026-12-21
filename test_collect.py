@@ -38,3 +38,17 @@ def test_gibbs_sign():
 
     distances = np.array([[0., 1.], [0., 1.], [1., 0.]])
     np.testing.assert_allclose(gibbs_beta(distances), -np.log(2), atol=1e-5)
+
+
+def test_cast_charts():
+    import numpy as np
+    from cast_stats import measure
+
+    square = measure(np.array([[0, 0], [1, 0], [1, 1], [0, 1]]), observed=True)
+    np.testing.assert_allclose(square['spectrum'], [.5, .5])
+    np.testing.assert_allclose(square['mst'], [1, 1, 1])
+    np.testing.assert_allclose(square['cycles'], [[1, np.sqrt(2)]])
+    np.testing.assert_allclose(square['hist'].sum(axis=1), [1, 1])
+    np.testing.assert_allclose(square['eccentricity'], square['metrics'][1])
+    pair = measure(np.zeros((2, 32)), observed=True)
+    assert pair['metrics'] == [0]*6 and not pair['cycles'].size

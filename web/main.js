@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { setupCharts } from './charts.js'
 import {characterAliases, characterName, format, localizedTitle, t, workAliases, workTitle} from './i18n.js'
 import { setupRanking } from './ranking.js'
 import { request, setupCatalog } from './catalog.js'
@@ -36,7 +37,7 @@ async function readMap(blob) {
   return new Response(stream).json()
 }
 
-function start([points, works, umap], casts = works.map(work=>work[2]), subjectIds = []) {
+function start([points, works, umap], casts = works.map(work=>work[2]), subjectIds = [], variances = works.map(work=>[work[6],work[9]])) {
   if (!points.length || (!publicCloud && !works.length) || umap.length !== points.length) throw Error('Invalid map')
   const projection = el('#projection')
   const memberships = points.map(() => [])
@@ -123,6 +124,39 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
   const visibility = geometry.attributes.visiblePoint
   let lookup, publicWorks = []
   const plots = el('#cast-plots')
+  const charts = setupCharts({points, casts, readMap, workId:work=>publicCloud?subjectIds[work]:works[work][8]})
+  const distributions = [0,1].map(axis=>{
+    const values = variances.filter((_,i)=>casts[i].length>=2).map(pair=>pair[axis])
+    const max = values.reduce((peak,value)=>Math.max(peak,value),0)
+    const bins = Array(24).fill(0)
+    for (const value of values) {
+      const bin = max ? Math.floor(value/max*bins.length) : 0
+      bins[Math.min(bin,bins.length-1)]++
+    }
+    return {max,bins,peak:Math.max(...bins)}
+  })
+  function variancePlot(work) {
+    const axis = projection.value==='umap' ? 1 : 0
+    const {max,bins,peak} = distributions[axis]
+    const value = variances[work][axis]
+    const chart = document.createElement('div')
+    chart.className = 'variance'
+    const graph = document.createElement('canvas')
+    graph.width = 256
+    graph.height = 112
+    const ctx = graph.getContext('2d')
+    ctx.scale(2,2)
+    ctx.fillStyle = '#99b9d4aa'
+    bins.forEach((count,i)=>{
+      if (count) ctx.fillRect(4+i*5,52,4,-Math.max(1,44*count/peak))
+    })
+    ctx.fillStyle = '#79f8d1'
+    ctx.fillRect(3+(max ? 120*value/max : 0),2,2,52)
+    const number = document.createElement('span')
+    number.textContent = value.toFixed(5)
+    chart.append(document.createElement('small'),graph,number)
+    return chart
+  }
   function labelPlots() {
     const titles = new Map(publicWorks.map(work=>[work.id,work.name || work.name_cn]))
     if (!plots.children.length) plots.textContent = t('지도에 표시된 출연작이 없습니다.')
@@ -131,8 +165,12 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
       const id = subjectIds[work]
       const name = publicCloud ? localizedTitle(id,titles.get(id) || `#${id}`) : workTitle(works[work])
       plot.firstChild.textContent = plot.title = name
+      const chart = plot.querySelector('.variance')
+      chart.firstChild.textContent = t('분산 분포')
+      chart.title = t('전체 작품 분산 분포 · 2명 이상 · 민트색은 이 작품')
       plot.lastChild.textContent = `${projection.value.toUpperCase()} · ${format(casts[work].length)} ${t('캐릭터')}`
     }
+    charts.labels([...plots.children])
   }
   function showPlots(index) {
     const rotation = camera.quaternion.clone().invert()
@@ -160,9 +198,10 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
       const focus = coords[cast.indexOf(index)]
       dot(focus,7,'#090c0e')
       dot(focus,5,'#79f8d1')
-      plot.append(document.createElement('b'),preview,document.createElement('small'))
+      plot.append(document.createElement('b'),preview,variancePlot(work),document.createElement('small'))
       return plot
     }))
+    charts.focus(index, memberships[index])
     labelPlots()
     plots.scrollLeft = 0
     el('#cast-clouds').hidden = false
@@ -646,11 +685,12 @@ async function launch() {
   if (publicCloud) {
     document.body.classList.add('cloud')
     el('#browse').hidden = false
-    const response = await fetch('./cloud.json.gz?v=3')
+    const response = await fetch('./cloud.json.gz?v=4')
     if (!response.ok) throw Error(`Cloud HTTP ${response.status}`)
-    const {rows,casts,subjectIds} = await readMap(await response.blob())
+    const {rows,casts,subjectIds,variances} = await readMap(await response.blob())
     if (subjectIds?.length !== casts.length) throw Error('Invalid cloud subject IDs')
-    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7))], casts, subjectIds)
+    if (variances?.length !== casts.length) throw Error('Invalid cloud variances')
+    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7))], casts, subjectIds, variances)
   }
   if (import.meta.env.PROD && !local) return setupCatalog()
   if (local) {
