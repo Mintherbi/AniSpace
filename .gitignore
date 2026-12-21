@@ -1,5 +1,6 @@
 data/
 web/public/map.json.gz
+web/public/clusters.json
 web/public/plots.json.gz
 web/node_modules/
 web/dist/

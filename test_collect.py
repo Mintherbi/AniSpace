@@ -1,6 +1,13 @@
 from collect import attributes, crosswalk, mentions
 
 
+def test_cluster_representatives_exclude_shared_seasons():
+    from cluster import representatives
+
+    rows = [{'works': works} for works in ([1, 2], [2, 3], [3], [1, 4], [5])]
+    assert representatives(rows, [0, 1, 2, 3, 4]) == [0, 2, 4]
+
+
 def test_units_and_ambiguous_values():
     rows = list(attributes(7, '|身高=1.7m\n|体重=55kg\n|年龄=16岁\n|身高=178cm→181cm\n|体重=50\n|所属=\n|学校=不明'))
     assert [row['value'] for row in rows] == [170, 55, 16, None, None]

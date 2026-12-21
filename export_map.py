@@ -38,6 +38,31 @@ def dispersion(coords):
     return float(np.var(coords, axis=0, ddof=0).sum())
 
 
+def export_clusters(points):
+    with (ROOT/'analysis/cluster_members.csv').open(encoding='utf-8-sig', newline='') as stream:
+        labels = {}
+        for row in csv.DictReader(stream):
+            cid = int(row['character_id'])
+            if cid in labels:
+                raise ValueError(f'Duplicate cluster assignment: {cid}')
+            labels[cid] = int(row['cluster'])
+    if labels.keys() != {point[0] for point in points} or set(labels.values()) != set(range(1, max(labels.values())+1)):
+        raise ValueError('Cluster assignments do not match map; rerun cluster.py')
+    groups = {}
+    with (ROOT/'analysis/clusters.csv').open(encoding='utf-8-sig', newline='') as stream:
+        for row in csv.DictReader(stream):
+            number, cid = int(row['cluster']), int(row['character_id'])
+            group = groups.setdefault(number, dict(characters=int(row['characters']), works=int(row['works']),
+                                                   terms=row['bigrams'], people=[]))
+            if labels[cid] != number or int(row['rank']) != len(group['people']) + 1:
+                raise ValueError(f'Invalid representative: {cid}')
+            group['people'].append(dict(id=cid, name=row['name'], distance=float(row['distance']),
+                                        work=int(row['anime_ids'].split(' | ')[0]), title=row['titles'].split(' | ')[0]))
+    data = [groups[n] for n in sorted(set(labels.values()))]
+    Path('web/public/clusters.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    return [labels[point[0]] for point in points]
+
+
 @threadpool_limits.wrap(limits=1)
 def export():
     source = ROOT / 'analysis/characters.parquet'
@@ -93,7 +118,7 @@ def export():
     assert set(indices.values()) == {index for cast in casts.values() for index in cast}
     target = Path('web/public/map.json.gz')
     target.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps([points, works, umap_xyz], ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    payload = json.dumps([points, works, umap_xyz, export_clusters(points)], ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     target.write_bytes(gzip.compress(payload.encode(), mtime=0))
     print(len(points), len(works), sum(bool(point[5]) for point in points), sum(point[6] for point in points), target.stat().st_size)
     print(np.percentile(positions, [0, 1, 50, 99, 100], axis=0))

@@ -2,14 +2,25 @@
 .analysis-bar,#analysis-tabs,#analysis-charts{display:flex;gap:10px;align-items:center}
 .analysis-bar{justify-content:space-between;margin-bottom:6px}
 #analysis-tabs{gap:4px;overflow-x:auto;scrollbar-width:thin;flex:none}
-#analysis-tabs button{padding:6px 9px;border-bottom:2px solid transparent;color:#aabbc9;font-size:13px;white-space:nowrap}
+#analysis-tabs button{padding:6px 9px;border-bottom:2px solid transparent;color:var(--muted);font-size:13px;white-space:nowrap}
 #analysis-tabs button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
 #analysis-work{min-width:0;max-width:48%;font-size:12px;padding:5px}
-#analysis-charts{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;gap:28px;min-height:130px;color:#b6c5cf}
+#analysis-charts{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;gap:28px;min-height:130px;color:var(--muted)}
 #analysis-charts figure{flex:0 0 min(280px,100%);margin:0;scroll-snap-align:start;min-width:0}
 #analysis-charts canvas{display:block;width:100%;height:auto;cursor:crosshair;touch-action:auto}
-#analysis-charts figcaption{font-size:13px;font-weight:600;color:#edf5ff}
-#analysis-charts small{font-size:11px;margin:0;color:#aebdca}
+#analysis-charts figcaption{font-size:13px;font-weight:600;color:var(--ink)}
+#analysis-charts small{font-size:11px;margin:0;color:var(--muted)}
+.cluster-grid{display:grid;width:100%;grid-template-columns:repeat(12,1fr);gap:8px 5px}
+.cluster-grid div{position:relative;text-align:center;padding:14px 0;border-radius:4px;background:color-mix(in srgb,#5bc5b0 var(--heat),#e9eff3);color:var(--ink);text-shadow:none}
+.cluster-grid div::before{content:"";position:absolute;top:4px;left:4px;width:8px;height:8px;border-radius:50%;background:var(--color);box-shadow:0 0 0 1px #0006}
+.cluster-grid b{font:600 14px var(--sans)}
+.cluster-grid .selected{outline:2px solid var(--mint)}
+@media(max-width:900px),(max-height:420px){
+  .cluster-grid{grid-template-columns:repeat(6,1fr);gap:5px}
+  .cluster-grid div{padding:6px 0}
+  .cluster-grid div::before{width:6px;height:6px;top:3px;left:3px}
+  .cluster-grid b{font-size:12px}
+}
 body:has(#profile:not([hidden])) #profile{max-height:calc(100dvh - 365px)}
 body:has(#profile:not([hidden])) aside{bottom:268px;max-height:calc(100dvh - 540px)}
 @media(max-width:700px),(max-height:570px){

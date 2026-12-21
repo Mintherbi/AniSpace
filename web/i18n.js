@@ -2,6 +2,15 @@ import titles from './titles.json'
 import characters from './characters.json'
 
 const messages = {
+  '대표 캐릭터':['Representative characters','代表キャラクター'],
+  '중심 거리':['Distance to center','中心からの距離'],
+  '특징 문자 쌍':['Distinctive character pairs','特徴的な文字ペア'],
+  '군집 정보를 불러오지 못했습니다.':['Could not load clusters.','クラスタ情報を読み込めませんでした。'],
+  '설명문과 배역·성별·키·체중·나이로 군집을 만들었습니다. 중심에 가까운 순서로 출연작이 겹치지 않는 캐릭터를 골랐습니다.':['Clusters use descriptions, roles, gender, height, weight and age. Representatives are picked by proximity to the center, excluding shared titles.','説明文、役柄、性別、身長、体重、年齢で分類し、出演作品が重ならないよう中心に近い順に選びました。'],
+  '특징 문자 쌍은 다른 군집보다 자주 쓰인 표현입니다. 성격뿐 아니라 언어와 문체 차이도 반영됩니다.':['These character pairs are more frequent than average. They can reflect language and writing style as well as personality.','特徴的な文字ペアは全体より頻出する表現です。性格だけでなく言語や文体の違いも反映されます。'],
+  '이름·작품·프로필 발췌. 사진과 프로필은 Bangumi에서 불러오며 사진의 권리는 원저작자에게 있습니다.':['Names, titles and profile excerpts. Photos and profiles load from Bangumi. Photos belong to their respective owners.','名前・作品・プロフィールを抜粋。画像とプロフィールはBangumiから取得します。画像の権利は各権利者に帰属します。'],
+  '군집':['Cluster','クラスタ'],
+  '군집별 색상으로 시작합니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.':['Colors show clusters by default. Selecting a point sends its ID to Bangumi, saves the average portrait color in this browser and highlights co-stars.','初期色はクラスタ別です。点を選ぶとIDをBangumiに送り、画像の平均色をこのブラウザに保存して共演者を強調します。'],
   '분산 분포':['Variance distribution','分散の分布'],
   '전체 작품 분산 분포 · 2명 이상 · 민트색은 이 작품':['Variance across titles with at least two mapped characters · Mint marks this title','座標のあるキャラクターが2人以上の全作品の分散分布 · ミント色はこの作品'],
   '출연작별 점구름':['Cast by title','作品別の点群'],

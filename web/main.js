@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { setupCharts } from './charts.js'
+import { setupAbout } from './about.js'
 import {characterAliases, characterName, format, localizedTitle, t, workAliases, workTitle} from './i18n.js'
 import { setupRanking } from './ranking.js'
 import { request, setupCatalog } from './catalog.js'
@@ -31,14 +32,28 @@ const params = new URLSearchParams(location.search)
 const local = params.has('local')
 const cloudBuild = import.meta.env.MODE === 'cloud'
 const publicCloud = cloudBuild && !local && !params.has('search')
+const clusterName = n => `C${String(n).padStart(2,'0')}`
+const clusterColor = i => `#${new THREE.Color().setHSL(i*.381966, .76, [.46,.56,.36][i%3],THREE.SRGBColorSpace).getHexString()}`
 async function readMap(blob) {
   const compressed = new Uint8Array(await blob.slice(0,1).arrayBuffer())[0] === 31
   const stream = compressed ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream()
   return new Response(stream).json()
 }
 
-function start([points, works, umap], casts = works.map(work=>work[2]), subjectIds = [], variances = works.map(work=>[work[6],work[9]])) {
+function start([points, works, umap, clusters], casts = works.map(work=>work[2]), subjectIds = [], variances = works.map(work=>[work[6],work[9]])) {
   if (!points.length || (!publicCloud && !works.length) || umap.length !== points.length) throw Error('Invalid map')
+  const clusterCount = new Set(clusters).size
+  if ((publicCloud || clusters !== undefined) && (clusters?.length !== points.length ||
+      !clusters.every(n=>Number.isSafeInteger(n) && n>=1 && n<=clusterCount))) throw Error('Invalid cluster labels')
+  const clusterColors = Array.from({length:clusterCount},(_,i)=>clusterColor(i))
+  const mode = el('#color-mode')
+  if (publicCloud) mode.querySelectorAll('[value=gender],[value=role]').forEach(option=>option.remove())
+  if (clusters) {
+    const option = new Option(t('군집'),'cluster')
+    mode.prepend(option)
+    mode.value = 'cluster'
+    window.addEventListener('languagechange',()=>{option.textContent=t('군집')})
+  }
   const projection = el('#projection')
   const memberships = points.map(() => [])
   casts.forEach((cast, index) => cast.forEach(cid => memberships[cid].push(index)))
@@ -69,7 +84,7 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
   function localizeSummary() {
     if (publicCloud) {
       el('#counts').textContent = `${format(points.length)} ${t('캐릭터')}`
-      el('#sources').textContent = t('머리색으로 시작하며 미확인은 회색입니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.')
+      el('#sources').textContent = t('군집별 색상으로 시작합니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.')
       return
     }
     el('#counts').innerHTML = `<b>${format(points.length)}</b> ${t('캐릭터')} <b>${format(works.length)}</b> ${t('작품 수')}`
@@ -108,14 +123,14 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
       void main(){
         float radius=length(gl_PointCoord-.5)*2.;
         if(radius>1.||opacity==0.) discard;
-        vec3 color=type==2.?mix(rgb,vec3(.72),smoothstep(.58,.8,radius)):rgb;
+        vec3 color=mix(rgb,vec3(.045),smoothstep(.58,.94,radius)*.6);
         gl_FragColor=vec4(color,opacity*fade*(1.-smoothstep(.72,1.,radius)));
         #include <colorspace_fragment>
       }`})
   const cloud = new THREE.Points(geometry,material)
   scene.add(cloud)
-  const links = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color:0x73ffcf,transparent:true,opacity:.64,depthTest:false}))
-  const markers = new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({size:6,sizeAttenuation:false,color:0x91ffda,depthTest:false,transparent:true}))
+  const links = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({color:0x008579,transparent:true,opacity:.64,depthTest:false}))
+  const markers = new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({size:6,sizeAttenuation:false,color:0x006e63,depthTest:false,transparent:true}))
   links.renderOrder = 1
   markers.renderOrder = 2
   scene.add(links,markers)
@@ -124,7 +139,7 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
   const visibility = geometry.attributes.visiblePoint
   let lookup, publicWorks = []
   const plots = el('#cast-plots')
-  const charts = setupCharts({points, casts, readMap, workId:work=>publicCloud?subjectIds[work]:works[work][8]})
+  const charts = setupCharts({points, casts, clusters, clusterColors, clusterName, readMap, workId:work=>publicCloud?subjectIds[work]:works[work][8]})
   const distributions = [0,1].map(axis=>{
     const values = variances.filter((_,i)=>casts[i].length>=2).map(pair=>pair[axis])
     const max = values.reduce((peak,value)=>Math.max(peak,value),0)
@@ -146,11 +161,11 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
     graph.height = 112
     const ctx = graph.getContext('2d')
     ctx.scale(2,2)
-    ctx.fillStyle = '#99b9d4aa'
+    ctx.fillStyle = '#346599aa'
     bins.forEach((count,i)=>{
       if (count) ctx.fillRect(4+i*5,52,4,-Math.max(1,44*count/peak))
     })
-    ctx.fillStyle = '#79f8d1'
+    ctx.fillStyle = '#006e63'
     ctx.fillRect(3+(max ? 120*value/max : 0),2,2,52)
     const number = document.createElement('span')
     number.textContent = value.toFixed(5)
@@ -194,10 +209,12 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
         ctx.fillStyle = color
         ctx.fill()
       }
-      coords.forEach(point=>dot(point,3,'#99b9d4cc'))
+      const clusterColor = cid=>clusterColors[clusters[cid]-1]
+      coords.forEach((point,i)=>dot(point,3,mode.value==='cluster'?clusterColor(cast[i]):'#346599cc'))
       const focus = coords[cast.indexOf(index)]
-      dot(focus,7,'#090c0e')
-      dot(focus,5,'#79f8d1')
+      dot(focus,7,'#ffffff')
+      dot(focus,5,'#006e63')
+      if (mode.value==='cluster') dot(focus,3,clusterColor(index))
       plot.append(document.createElement('b'),preview,variancePlot(work),document.createElement('small'))
       return plot
     }))
@@ -222,11 +239,16 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
   function highlight(index) {
     const others = new Set(activeWork ? activeWork[2] : memberships[index].flatMap(work => casts[work]))
     others.delete(index)
-    const center = vector(index), ends = [...others].map(vector)
+    const peers = [...others].filter(i=>visibility.array[i])
+    const center = vector(index), ends = peers.map(vector)
     links.geometry.dispose()
     markers.geometry.dispose()
     links.geometry = new THREE.BufferGeometry().setFromPoints(ends.flatMap(end => [center,end]))
     markers.geometry = new THREE.BufferGeometry().setFromPoints([center,...ends])
+    if (mode.value==='cluster') {
+      const colors = [index,...peers].flatMap(i=>new THREE.Color(clusterColors[clusters[i]-1]).toArray())
+      markers.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+    }
     markers.visible = true
     links.visible = ends.length > 0
     uniforms.fade.value = .28
@@ -238,8 +260,9 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
     clear()
     if (index < 0) return
     selected = index
+    const cluster = clusters ? ` · ${clusterName(clusters[index])}` : ''
     if (publicCloud) {
-      el('#tip b').textContent = characterName(points[index][0],points[index][1])
+      el('#tip b').textContent = characterName(points[index][0],points[index][1]) + cluster
       tip.hidden = false
       canvas.style.cursor = 'pointer'
       dirty = true
@@ -249,7 +272,7 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
     const peerCount = highlight(index)
     canvas.style.cursor = 'pointer'
     tip.hidden = false
-    el('#tip b').textContent = characterName(point[0],point[1])
+    el('#tip b').textContent = characterName(point[0],point[1]) + cluster
     el('#tip p').textContent = activeWork ? workTitle(activeWork) : group.slice(0,3).map(work => workTitle(works[work])).join(' · ') + (group.length>3 ? ' '+t('외 {n}편',{n:group.length-3}) : '')
     const hair = t(palette[point[5] || 'unknown'][0]) + (point[5] ? ` (${t(point[6]?'프로필':'추정')})` : '')
     el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(peerCount)})}`
@@ -348,12 +371,15 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
         }
         if (!weight) return
         const tint = new THREE.Color().setRGB(r/weight/255,g/weight/255,b/weight/255,THREE.SRGBColorSpace)
-        geometry.attributes.tint.setXYZ(index,tint.r,tint.g,tint.b)
-        geometry.attributes.tint.needsUpdate = true
-        kinds[index] = 1
-        geometry.attributes.kind.setX(index,1)
-        geometry.attributes.kind.needsUpdate = true
         const id = points[index][0], hex = `#${tint.getHexString()}`
+        photoColors.set(id,hex)
+        if (mode.value==='hair') {
+          geometry.attributes.tint.setXYZ(index,tint.r,tint.g,tint.b)
+          geometry.attributes.tint.needsUpdate = true
+          kinds[index] = 1
+          geometry.attributes.kind.setX(index,1)
+          geometry.attributes.kind.needsUpdate = true
+        }
         el('#co-stars').textContent = `#${id} · ${hex}`
         try {
           localStorage.setItem(`anispace.photo.${id}`,hex)
@@ -416,8 +442,8 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
   el('#profile button').onclick = clear
   let activeWork = null, showingWorkTitle = false
   const colorKeys = []
-  const mode = el('#color-mode')
   const palettes = {
+    cluster:Object.fromEntries(clusterColors.map((hex,i)=>[clusterName(i+1),[clusterName(i+1),hex]])),
     hair:palette,
     gender:{male:['남성','#47c7ef'],female:['여성','#fc9477'],other:['기타','#c0a1ff'],unknown:palette.unknown},
     credits:{one:['1편','#66aaff'],few:['2~3편','#50e6c6'],several:['4~9편','#ffca51'],many:['10편 이상','#fc6b93']},
@@ -436,10 +462,9 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
     for (const button of el('#legend').children) button.setAttribute('aria-pressed', String(button.dataset.key===key))
   }
   function recolor() {
-    if (publicCloud) {
-      clear()
-      return
-    }
+    markers.material.vertexColors = mode.value==='cluster'
+    markers.material.color.set(mode.value==='cluster'?0xffffff:0x006e63)
+    markers.material.needsUpdate = true
     const scheme = palettes[mode.value]
     const cast = activeWork && new Map(activeWork[2].map((index,slot)=>[index,activeWork[3][slot]]))
     const totals = {all:cast ? cast.size : points.length}
@@ -448,7 +473,8 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
       colorKeys[index] = null
       if(cast && !cast.has(index)) return
       let key = point[5] || 'unknown'
-      if(mode.value==='gender') {
+      if(mode.value==='cluster') key = clusterName(clusters[index])
+      else if(mode.value==='gender') {
         const gender = point[7].gender?.join('')
         key = !gender?'unknown':gender==='男'?'male':gender==='女'?'female':'other'
       } else if(mode.value==='credits') {
@@ -457,13 +483,15 @@ function start([points, works, umap], casts = works.map(work=>work[2]), subjectI
       } else if(mode.value==='role') key = (cast ? cast.get(index) : highest[index]) || 'unknown'
       totals[key] = (totals[key]||0)+1
       colorKeys[index] = key
-      tints[key].toArray(geometry.attributes.tint.array,index*3)
-      kinds[index] = key==='unknown' ? 0 : key==='black' ? 2 : 1
+      const photo = mode.value==='hair' && photoColors.get(point[0])
+      const tint = photo ? new THREE.Color(photo) : tints[key]
+      tint.toArray(geometry.attributes.tint.array,index*3)
+      kinds[index] = photo ? 1 : key==='unknown' ? 0 : key==='black' ? 2 : 1
     })
     geometry.attributes.kind.array.set(kinds)
     geometry.attributes.kind.needsUpdate = geometry.attributes.tint.needsUpdate = true
     el('#legend').replaceChildren()
-    for (const [key,[label,hex]] of Object.entries({all:['전체','#79f8d1'],...scheme})) {
+    for (const [key,[label,hex]] of Object.entries({all:['전체','#006e63'],...scheme})) {
       const button = document.createElement('button')
       button.dataset.key = key
       button.dataset.label = label
@@ -672,6 +700,10 @@ function failed(error) {
   if (local) el('#local').prepend(status)
 }
 async function launch() {
+  if ((cloudBuild || import.meta.env.DEV) && !local) {
+    if (params.has('about')) return setupAbout(Number(params.get('about')),clusterName,clusterColor)
+    el('#about-link').hidden = false
+  }
   if (import.meta.env.PROD) {
     const link = el('#switch')
     link.hidden = false
@@ -685,12 +717,12 @@ async function launch() {
   if (publicCloud) {
     document.body.classList.add('cloud')
     el('#browse').hidden = false
-    const response = await fetch('./cloud.json.gz?v=4')
+    const response = await fetch('./cloud.json.gz?v=5')
     if (!response.ok) throw Error(`Cloud HTTP ${response.status}`)
-    const {rows,casts,subjectIds,variances} = await readMap(await response.blob())
+    const {rows,casts,subjectIds,variances,clusters} = await readMap(await response.blob())
     if (subjectIds?.length !== casts.length) throw Error('Invalid cloud subject IDs')
     if (variances?.length !== casts.length) throw Error('Invalid cloud variances')
-    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7))], casts, subjectIds, variances)
+    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7)),clusters], casts, subjectIds, variances)
   }
   if (import.meta.env.PROD && !local) return setupCatalog()
   if (local) {

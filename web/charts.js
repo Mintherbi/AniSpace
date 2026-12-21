@@ -1,6 +1,6 @@
 import './charts.css'
 
-const mint = '#79f8d1', blue = '#8cb5e6', warm = '#ffac76', muted = '#adbdc9'
+const mint = '#006e63', blue = '#346599', warm = '#b64d0a', muted = '#455d6b'
 const text = (ko,en,ja) => ({ko,en,ja})[document.documentElement.lang] || en
 const number = value => Number.isFinite(value) ? value.toFixed(3) : '—'
 const names = () => [text('분산','Variance','分散'),text('쌍 거리','Pair distance','ペア距離'),
@@ -21,7 +21,7 @@ function chart(parent, title, note) {
   parent.append(figure)
   const ctx = canvas.getContext('2d')
   ctx.scale(2,2)
-  ctx.font = '11px sans-serif'
+  ctx.font = '11px system-ui, sans-serif'
   function label(value,left,top,align='left',color=muted) {
     ctx.fillStyle=color
     ctx.textAlign=align
@@ -102,7 +102,7 @@ function interaction(parent,data,base,focus) {
   const selected=104*(data.order.indexOf(focus)+.5)/size
   line(38+selected,2,38+selected,106,warm);line(38,2+selected,142,2+selected,warm)
   const scale=ctx.createLinearGradient(165,0,255,0)
-  scale.addColorStop(0,'#101e32');scale.addColorStop(1,mint)
+  scale.addColorStop(0,'#101e32');scale.addColorStop(1,'#79f8d1')
   ctx.fillStyle=scale;ctx.fillRect(165,48,90,8)
   label('0',165,72);label('2',255,72,'right')
   canvas.onpointermove=event=>{
@@ -174,11 +174,32 @@ function statistics(parent,data,base,draws) {
   percentile.line(174,1,174,107,warm)
 }
 
-export function setupCharts({points,casts,readMap,workId}) {
+export function setupCharts({points,casts,clusters,clusterColors,clusterName,readMap,workId}) {
   const nav=document.querySelector('#analysis-tabs'), picker=document.querySelector('#analysis-work')
   const panel=document.querySelector('#analysis-charts'), overview=document.querySelector('#cast-plots')
   const renderers=[null,geometry,interaction,topology,statistics]
   let current=0, selected, works=[], loading, revision=0
+  function distribution(cast) {
+    const counts=clusterColors.map(()=>0)
+    for(const index of cast) counts[clusters[index]-1]++
+    const peak=Math.max(...counts)
+    const grid=document.createElement('div')
+    grid.className='cluster-grid'
+    counts.forEach((count,i)=>{
+      const cell=document.createElement('div')
+      cell.style.setProperty('--color',clusterColors[i])
+      cell.style.setProperty('--heat',count ? `${25+75*count/peak}%` : '0%')
+      cell.title=`${clusterName(i+1)} · ${count}`
+      cell.setAttribute('aria-label',cell.title)
+      cell.setAttribute('role','img')
+      if(clusters[selected]===i+1) cell.className='selected'
+      const value=document.createElement('b')
+      value.textContent=count
+      cell.append(value)
+      grid.append(cell)
+    })
+    panel.replaceChildren(grid)
+  }
   async function render() {
     const token=++revision
     overview.hidden=current!==0
@@ -186,6 +207,10 @@ export function setupCharts({points,casts,readMap,workId}) {
     Array.from(nav.children).forEach((button,index)=>button.setAttribute('aria-pressed',String(index===current)))
     if(!current) return
     const work=Number(picker.value), cast=casts[work]
+    if(current===1 && clusters && cast?.length) {
+      distribution(cast)
+      return
+    }
     if(!cast || cast.length<2) {
       panel.textContent=text('좌표가 2명 이상 필요합니다.','At least two mapped characters required.','座標が2人分以上必要です。')
       return
@@ -201,7 +226,7 @@ export function setupCharts({points,casts,readMap,workId}) {
       const data=payload.stats[workId(work)]
       if(!data || data.ids.length!==cast.length || cast.some((cid,index)=>points[cid][0]!==data.ids[index])) throw Error('Cast mismatch')
       panel.replaceChildren()
-      renderers[current](panel,data,payload.null[cast.length],cast.indexOf(selected),payload.draws)
+      renderers[clusters?current-1:current](panel,data,payload.null[cast.length],cast.indexOf(selected),payload.draws)
       panel.scrollLeft=0
     } catch(error) {
       if(token===revision) panel.textContent=text('일치하는 32D 분석 데이터가 없습니다.','No matching 32D analysis data.','対応する32D分析データがありません。')
@@ -210,6 +235,7 @@ export function setupCharts({points,casts,readMap,workId}) {
   }
   function translate() {
     const tabs=[text('개요','Overview','概要'),text('기하','Geometry','幾何'),text('상호작용','Interaction','相互作用'),text('위상','Topology','位相'),text('통계','Statistics','統計')]
+    if(clusters) tabs.splice(1,0,text('군집 분포','Clusters','クラスタ分布'))
     picker.setAttribute('aria-label',text('분석 작품','Selected title','分析作品'))
     nav.replaceChildren(...tabs.map((name,index)=>{
       const button=document.createElement('button')
@@ -234,7 +260,7 @@ export function setupCharts({points,casts,readMap,workId}) {
     },
     labels(plots) {
       plots.forEach((plot,index)=>{
-        if(picker.options[index]) picker.options[index].textContent=`32D · ${casts[works[index]].length} · ${plot.title}`
+        if(picker.options[index]) picker.options[index].textContent=`${casts[works[index]].length} · ${plot.title}`
       })
     }
   }
