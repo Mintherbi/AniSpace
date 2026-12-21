@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>AniSpace | 3D 캐릭터 지도</title>
-  <script type="module" crossorigin src="./assets/index-DGP5UyJy.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BqK2qNPK.css">
+  <script type="module" crossorigin src="./assets/index-DoHYZJAi.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CNIXe4W1.css">
 </head>
 <body>
   <main id="map" aria-label="3차원 캐릭터 지도"></main>
@@ -14,6 +14,7 @@
     <div id="search"><i data-lucide="search"></i><input type="search" placeholder="캐릭터 또는 작품 검색" aria-label="캐릭터 또는 작품 검색" disabled><div id="results" hidden></div></div>
     <select id="language" aria-label="언어"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select>
     <a id="about-link" href="?about" hidden>About</a>
+    <a id="browse" href="?search" aria-label="작품 검색" title="작품 검색" hidden><i data-lucide="search"></i></a>
     <button id="info" title="데이터 정보" aria-label="데이터 정보"><i data-lucide="info"></i></button>
   </header>
   <section id="about" hidden>
@@ -44,7 +45,6 @@
   </section>
   <section id="summary"><div class="meta"><span></span><select id="projection" aria-label="좌표계" disabled><option value="pca">PCA / 3D</option><option value="umap">UMAP / 3D</option></select></div><h1>캐릭터 지도</h1><div id="counts"></div>
     <a id="switch" hidden></a>
-    <a id="browse" href="?search" hidden>작품 검색</a>
     <button id="open-rank" disabled><span>작품별 분산 순위</span> ↗</button><small id="work-stats"></small>
   </section>
   <div id="loading" role="status">좌표 불러오는 중…</div>
@@ -52,7 +52,7 @@
     <p>지도 파일은 이 브라우저에서만 열리며 업로드되지 않습니다.</p>
     <label>map.json.gz <input type="file" accept=".gz,.json"></label>
   </section>
-  <aside><div class="mode"><select id="color-mode" aria-label="색상 기준"><option value="hair">머리색</option><option value="gender">성별</option><option value="credits">출연 작품 수</option><option value="role">배역</option></select><button id="toggle" aria-label="범례" aria-expanded="true"><i data-lucide="chevron-down"></i></button></div><div id="legend"></div></aside>
+  <aside><div class="mode"><select id="color-mode" aria-label="색상 기준"><option value="hair">머리색</option><option value="gender">성별</option><option value="credits">출연 작품 수</option><option value="role">배역</option></select><button id="toggle" aria-label="범례" aria-controls="legend" aria-expanded="false"><i data-lucide="chevron-down"></i></button></div><div id="legend" hidden></div></aside>
   <div id="tools">
     <button id="plus" title="확대" aria-label="확대"><i data-lucide="plus"></i></button>
     <button id="minus" title="축소" aria-label="축소"><i data-lucide="minus"></i></button>

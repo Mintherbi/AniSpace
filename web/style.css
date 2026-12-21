@@ -16,7 +16,8 @@ aside{display:flex;flex-direction:column}
 #summary,aside,#tools,#tip,#profile,#cast-clouds,#results,dialog{text-shadow:0 0 2px white,0 0 5px white}
 button,select,input{text-shadow:inherit}
 body:has(dialog[open])> :not(dialog){visibility:hidden}
-#browse{pointer-events:auto;color:var(--mint);line-height:2}
+#browse:not([hidden]){display:grid;place-items:center;width:36px;height:36px;color:var(--muted)}
+#browse:hover{color:var(--mint)}
 #profile #credit a{display:inline}
 #profile #credit[hidden]{display:none}
 .catalog #summary,.catalog #tools,.catalog aside,.catalog #search,.catalog #info,.catalog #loading,.catalog #map{display:none}

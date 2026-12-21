@@ -25,7 +25,6 @@ const messages = {
   '불러오는 중…':['Loading…','読み込み中…'],
   '등록된 캐릭터가 없습니다.':['No characters listed.','登録されたキャラクターはいません。'],
   'Bangumi 조회에 실패했습니다. 잠시 후 다시 시도하세요.':['Bangumi request failed. Try again later.','Bangumiへの問い合わせに失敗しました。しばらくしてから再試行してください。'],
-  '내 지도 파일 열기':['Open local map','手元のマップを開く'],
   '지도 파일은 이 브라우저에서만 열리며 업로드되지 않습니다.':['The file opens in this browser only. It is not uploaded.','ファイルはこのブラウザ内だけで開き、アップロードされません。'],
   '언어':['Language','言語'], '3D 캐릭터 지도':['3D Character Map','3Dキャラクターマップ'],
   '3차원 캐릭터 지도':['3D character map','3Dキャラクターマップ'], '캐릭터 지도':['Character map','キャラクターマップ'],

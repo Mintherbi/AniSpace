@@ -50,7 +50,7 @@ print(duckdb.sql("""
 
 지도 상단의 **About**(`?about=1`)에서 군집 색상을 선택하면 군집 규모, 특징 문자 쌍과 대표 캐릭터를 확인할 수 있다. 카드에는 중심 거리와 출연작 한 편(작품 ID 오름차순 첫 항목)을 표시한다. `export_map.py`가 두 군집 CSV에서 `web/public/clusters.json`을 만들고 `build:cloud`가 `assets/clusters.json`으로 복사한다. 이름과 작품명은 포함하지만 사진은 저장하지 않는다. 선택한 군집의 대표 ID로 Bangumi에 공개 프로필과 사진을 요청하며 비공개·성인 표시 프로필은 불러온 내용을 표시하지 않는다.
 
-[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 3D 지도로 시작한다. 작품 검색 시 작품명을 Bangumi 공식 API로 보내며, 작품을 선택하면 해당 작품의 캐릭터 이름과 배역을 조회한다. 출처는 [Bangumi Wiki 기여자](https://bgm.tv/about/copyright), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)이며 이름·배역·프로필을 발췌해 표시한다. 사진의 권리는 원저작자에게 있다. **내 지도 파일 열기**에서 직접 생성한 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리하며 사진을 요청하지 않는다.
+[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 색상 범례가 접힌 3D 지도로 시작한다. 상단 **About** 옆 돋보기로 작품 검색을 연다. 검색 시 작품명을 Bangumi 공식 API로 보내며, 작품을 선택하면 해당 작품의 캐릭터 이름과 배역을 조회한다. 출처는 [Bangumi Wiki 기여자](https://bgm.tv/about/copyright), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)이며 이름·배역·프로필을 발췌해 표시한다. 사진의 권리는 원저작자에게 있다. `?local`에 직접 접속해 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리하며 사진을 요청하지 않는다.
 
 작품 검색과 지도는 [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing)(CC0)의 Bangumi 작품 ID(P5732)와 캐릭터 ID(P6296)에 연결된 한국어·영어·일본어 표기를 `web/titles.json`, `web/characters.json`에서 읽는다. 공식 배급명과 다를 수 있으며 해당 언어 표기가 없으면 원문을 표시한다. 공개 지도에서 캐릭터를 선택하면 Bangumi API로 애니메이션 출연작도 조회한다. 로컬 지도에서는 표시 언어와 관계없이 원문과 등록된 번역 이름·제목으로 검색할 수 있다.
 

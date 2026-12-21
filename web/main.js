@@ -26,7 +26,6 @@ function collapse(hidden) {
   el('#toggle').setAttribute('aria-expanded', String(!hidden))
 }
 el('#toggle').onclick = () => collapse(!el('#legend').hidden)
-collapse(innerWidth < 700 || innerHeight < 670)
 
 const params = new URLSearchParams(location.search)
 const local = params.has('local')
@@ -108,7 +107,8 @@ function start([points, works, umap, clusters], casts = works.map(work=>work[2])
   attr('tint',colors,3)
   attr('kind',kinds,1)
   attr('visiblePoint',new Float32Array(points.length).fill(1),1)
-  const uniforms = {pixel:{value:1}, fade:{value:1}, zoom:{value:1}, isolated:{value:0}}
+  const idleAlpha = .55
+  const uniforms = {pixel:{value:1}, fade:{value:idleAlpha}, zoom:{value:1}, isolated:{value:0}}
   const material = new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
     vertexShader:`attribute vec3 tint; attribute float kind,visiblePoint;
       uniform float pixel,zoom,isolated; varying vec3 rgb; varying float type,opacity;
@@ -231,7 +231,7 @@ function start([points, works, umap, clusters], casts = works.map(work=>work[2])
     el('#portrait').replaceChildren()
     selected = -1
     links.visible = markers.visible = false
-    uniforms.fade.value = 1
+    uniforms.fade.value = idleAlpha
     tip.hidden = true
     canvas.style.cursor = 'grab'
     dirty = true
@@ -701,22 +701,20 @@ function failed(error) {
 }
 async function launch() {
   if ((cloudBuild || import.meta.env.DEV) && !local) {
+    el('#browse').hidden = params.has('search')
     if (params.has('about')) return setupAbout(Number(params.get('about')),clusterName,clusterColor)
     el('#about-link').hidden = false
   }
-  if (import.meta.env.PROD) {
+  if (local || ((cloudBuild || import.meta.env.DEV) && params.has('search'))) {
     const link = el('#switch')
     link.hidden = false
-    link.href = local ? './' : '?local'
-    const back = cloudBuild && !publicCloud
-    if (back) link.href = './'
-    const translate = () => {link.textContent = t(back ? '캐릭터 지도' : local ? '작품 검색' : '내 지도 파일 열기')}
+    link.href = './'
+    const translate = () => {link.textContent = t(cloudBuild || import.meta.env.DEV ? '캐릭터 지도' : '작품 검색')}
     window.addEventListener('languagechange',translate)
     translate()
   }
   if (publicCloud) {
     document.body.classList.add('cloud')
-    el('#browse').hidden = false
     const response = await fetch('./cloud.json.gz?v=5')
     if (!response.ok) throw Error(`Cloud HTTP ${response.status}`)
     const {rows,casts,subjectIds,variances,clusters} = await readMap(await response.blob())
@@ -724,7 +722,7 @@ async function launch() {
     if (variances?.length !== casts.length) throw Error('Invalid cloud variances')
     return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7)),clusters], casts, subjectIds, variances)
   }
-  if (import.meta.env.PROD && !local) return setupCatalog()
+  if (!local && (import.meta.env.PROD || params.has('search'))) return setupCatalog()
   if (local) {
     el('#loading').hidden = true
     el('#local').hidden = false
