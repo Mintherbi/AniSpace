@@ -14,6 +14,19 @@
     <select id="language" aria-label="언어"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select>
     <button id="info" title="데이터 정보" aria-label="데이터 정보"><i data-lucide="info"></i></button>
   </header>
+  <section id="catalog" hidden>
+    <h1>작품 검색</h1>
+    <p>작품명을 Bangumi에 보내 출연 캐릭터를 조회합니다.</p>
+    <form>
+      <input type="search" aria-label="작품 검색" placeholder="작품명" required maxlength="100">
+      <button>검색</button>
+    </form>
+    <p id="catalog-status" role="status"></p>
+    <div id="titles"></div>
+    <h2 id="cast-title"></h2>
+    <div id="cast"></div>
+    <footer><a href="https://bgm.tv/about/copyright" target="_blank" rel="noreferrer">Bangumi Wiki · contributors</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a> · <span>이름과 배역만 발췌</span></footer>
+  </section>
   <section id="summary"><div class="meta"><span></span><select id="projection" aria-label="좌표계" disabled><option value="pca">PCA / 3D</option><option value="umap">UMAP / 3D</option></select></div><h1>캐릭터 지도</h1><div id="counts"></div>
     <a id="switch" hidden></a>
     <button id="open-rank" disabled><span>작품별 분산 순위</span> ↗</button><small id="work-stats"></small>

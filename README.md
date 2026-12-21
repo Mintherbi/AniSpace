@@ -48,7 +48,7 @@ print(duckdb.sql("""
 
 ## 3D 캐릭터 지도
 
-[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 가상 캐릭터와 예시 좌표·순위로 시작한다. **내 지도 파일 열기**에서 직접 생성한 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리한다. 공개판은 사진을 요청하지 않는다. 실제 캐릭터의 Bangumi 링크를 직접 열면 해당 사이트로 이동한다.
+[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 검색 시 작품명을 Bangumi 공식 API로 보내며, 작품을 선택하면 해당 작품의 캐릭터 이름과 배역을 조회한다. 출처는 [Bangumi Wiki 기여자](https://bgm.tv/about/copyright), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)이며 이름·배역을 발췌해 표시한다. **내 지도 파일 열기**에서 직접 생성한 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리한다. 공개판은 사진을 요청하지 않는다. Bangumi 링크를 직접 열면 해당 사이트로 이동한다.
 
 `main` 루트에서 Pages를 제공한다. 변경 시 루트에서 `npm run build --prefix web`을 실행하고 `web/dist/`의 `index.html`과 `assets/`만 루트에 반영한다. 빌드에서는 `web/public/` 전체를 제외한다.
 

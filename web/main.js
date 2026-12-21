@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {format, t} from './i18n.js'
 import { setupRanking } from './ranking.js'
-import { demoMap } from './demo.js'
+import { setupCatalog } from './catalog.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createIcons, Orbit, Search, Info, ChevronDown, Plus, Minus, Scan, Rotate3d, X, ArrowUpRight } from 'lucide'
 
@@ -27,7 +27,6 @@ el('#toggle').onclick = () => collapse(!el('#legend').hidden)
 collapse(innerWidth < 700 || innerHeight < 670)
 
 const local = new URLSearchParams(location.search).has('local')
-const demo = import.meta.env.PROD && !local
 async function readMap(blob) {
   const compressed = new Uint8Array(await blob.slice(0,1).arrayBuffer())[0] === 31
   const stream = compressed ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream()
@@ -150,8 +149,7 @@ function start([points, works, umap]) {
     const peers = new Set(memberships[index].flatMap(work => works[work][2]))
     el('#character-name').textContent = name || `#${id}`
     el('#co-stars').textContent = t('함께 출연 {n}명',{n:format(peers.size-1)})
-    el('#profile a').hidden = demo
-    if (!demo) el('#profile a').href = `https://bgm.tv/character/${id}`
+    el('#profile a').href = `https://bgm.tv/character/${id}`
     const portrait = el('#portrait')
     portrait.hidden = import.meta.env.PROD || local
     if (import.meta.env.DEV && !local) {
@@ -430,17 +428,11 @@ async function launch() {
     const link = el('#switch')
     link.hidden = false
     link.href = local ? './' : '?local'
-    const translate = () => {
-      link.textContent = t(local ? '가상 데이터 체험' : '내 지도 파일 열기')
-      if (demo) {
-        el('h1').textContent = t('가상 데이터 체험')
-        el('dialog p').textContent = t('가상 캐릭터와 예시 좌표·순위입니다. 실제 분석 결과가 아닙니다.')
-      }
-    }
+    const translate = () => {link.textContent = t(local ? '작품 검색' : '내 지도 파일 열기')}
     window.addEventListener('languagechange',translate)
     translate()
   }
-  if (demo) return start(demoMap())
+  if (import.meta.env.PROD && !local) return setupCatalog()
   if (local) {
     el('#loading').hidden = true
     el('#local').hidden = false
