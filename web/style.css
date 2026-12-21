@@ -1,4 +1,11 @@
 @import '@fontsource-variable/space-grotesk';
+#switch{pointer-events:auto;color:var(--mint);font-size:13px}
+#switch:not([hidden]){display:block;margin-top:6px;width:fit-content}
+#local{position:fixed;top:52%;left:50%;transform:translateX(-50%);width:min(400px,90vw);padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#local input{height:auto;margin-top:10px}
+#local p{margin-bottom:14px}
+#local #loading{position:static;margin-bottom:10px}
+#profile #portrait[hidden],#profile a[hidden]{display:none}
 #projection{pointer-events:auto;color:var(--mint);font:12px monospace;cursor:pointer;padding:4px 6px}
 #language{margin-left:auto;margin-right:10px;font-size:13px}
 html[lang=en] aside{width:184px}

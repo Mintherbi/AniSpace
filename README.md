@@ -38,7 +38,7 @@ print(duckdb.sql("""
 - `character_attribute`: 인포박스 단일 행에서 읽은 필드, 원본 키, 값과 정규화 수치. 다중 시점은 원문 유지. `cast_features`의 수치는 목록이며 단위는 cm, kg, 년이다. 원자료는 팬 편집 정보로 공식 설정을 보증하지 않는다.
 - `character_relation`: 양 끝이 수집 캐릭터인 관계. `relation_type`은 [Bangumi 코드](https://github.com/bangumi/common)이며 특정 작품 속 관계로 단정하지 않는다. `visual_mention`: 설명에서 추출한 색상 후보와 문자 오프셋. 다른 인물 묘사나 오탐이 가능해 통합표에서 제외했다.
 - `anime_tag`: 사용자 및 메타 태그. `genres`와 `settings`는 보고서 코드의 제한된 중국어 사전과 일치한 작품 태그로 서로 중첩 가능하다. `catalog`는 보조 작품 목록이며 `catalog_id`는 고정 버전 내 행 번호다. 제작사와 추가 배경 태그는 이 키로 연결한다.
-- `source_manifest`: 원본별 URL, 캐시 시각, SHA-256과 권리 정보. [Bangumi Archive](https://github.com/bangumi/Archive) 2026-12-15 공식 배포본은 재배포 권리 미확인. [Anime Offline Database](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27) by manami-project는 ODbL 1.0 + DbCL 1.0. [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) 구조화 데이터는 CC0. P4086과 P5732 연결만 사용하며 `data/raw/ids.json`에 쿼리와 결과를 보존한다. 이 파일을 지우면 최신 결과로 바뀔 수 있다. 이미지와 임베딩은 포함하지 않는다.
+- `source_manifest`: 원본별 URL, 캐시 시각, SHA-256과 권리 정보. [Bangumi Archive](https://github.com/bangumi/Archive) 2026-12-15 공식 배포본은 [저작권 선언 및 개발자 약관](https://bgm.tv/about/copyright) 참조. 작품·캐릭터 정보에는 CC BY-SA 3.0이 명시되어 있으나 제3자 저작물과 플랫폼 데이터 제공에는 별도 제한이 있어 실제 지도 파일은 배포하지 않는다. [Anime Offline Database](https://github.com/manami-project/anime-offline-database/releases/tag/2026-27) by manami-project는 ODbL 1.0 + DbCL 1.0. [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) 구조화 데이터는 CC0. P4086과 P5732 연결만 사용하며 `data/raw/ids.json`에 쿼리와 결과를 보존한다. 이 파일을 지우면 최신 결과로 바뀔 수 있다. 이미지와 임베딩은 포함하지 않는다.
 
 ## 품질과 해석
 
@@ -48,7 +48,11 @@ print(duckdb.sql("""
 
 ## 3D 캐릭터 지도
 
-분석 완료 후 루트에서 아래 명령을 실행한다. 생성 데이터는 Git에서 제외되며 로컬 연구용이다.
+[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 가상 캐릭터와 예시 좌표·순위로 시작한다. **내 지도 파일 열기**에서 직접 생성한 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리한다. 공개판은 사진을 요청하지 않는다. 실제 캐릭터의 Bangumi 링크를 직접 열면 해당 사이트로 이동한다.
+
+`main` 루트에서 Pages를 제공한다. 변경 시 루트에서 `npm run build --prefix web`을 실행하고 `web/dist/`의 `index.html`과 `assets/`만 루트에 반영한다. 빌드에서는 `web/public/` 전체를 제외한다.
+
+분석 완료 후 루트에서 아래 명령을 실행한다. 생성 데이터는 Git에서 제외되며 로컬 연구용이다. 개발 서버의 기본 화면에서는 캐릭터 선택 시 Bangumi API에 사진을 요청한다.
 
 ```sh
 .venv/bin/python export_map.py

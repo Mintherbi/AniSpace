@@ -15,9 +15,14 @@
     <button id="info" title="데이터 정보" aria-label="데이터 정보"><i data-lucide="info"></i></button>
   </header>
   <section id="summary"><div class="meta"><span></span><select id="projection" aria-label="좌표계" disabled><option value="pca">PCA / 3D</option><option value="umap">UMAP / 3D</option></select></div><h1>캐릭터 지도</h1><div id="counts"></div>
+    <a id="switch" hidden></a>
     <button id="open-rank" disabled><span>작품별 분산 순위</span> ↗</button><small id="work-stats"></small>
   </section>
   <div id="loading" role="status">좌표 불러오는 중…</div>
+  <section id="local" hidden>
+    <p>지도 파일은 이 브라우저에서만 열리며 업로드되지 않습니다.</p>
+    <label>map.json.gz <input type="file" accept=".gz,.json"></label>
+  </section>
   <aside><div class="mode"><select id="color-mode" aria-label="색상 기준"><option value="hair">머리색</option><option value="gender">성별</option><option value="credits">출연 작품 수</option><option value="role">배역</option></select><button id="toggle" aria-label="범례" aria-expanded="true"><i data-lucide="chevron-down"></i></button></div><div id="legend"></div></aside>
   <div id="tools">
     <button id="plus" title="확대" aria-label="확대"><i data-lucide="plus"></i></button>

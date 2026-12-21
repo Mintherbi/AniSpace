@@ -1,4 +1,8 @@
 const messages = {
+  '가상 데이터 체험':['Synthetic demo','架空データのデモ'],
+  '내 지도 파일 열기':['Open local map','手元のマップを開く'],
+  '지도 파일은 이 브라우저에서만 열리며 업로드되지 않습니다.':['The file opens in this browser only. It is not uploaded.','ファイルはこのブラウザ内だけで開き、アップロードされません。'],
+  '가상 캐릭터와 예시 좌표·순위입니다. 실제 분석 결과가 아닙니다.':['Characters, coordinates and rankings are synthetic, not analysis results.','キャラクター・座標・順位は架空の例で、実際の分析結果ではありません。'],
   '언어':['Language','言語'], '3D 캐릭터 지도':['3D Character Map','3Dキャラクターマップ'],
   '3차원 캐릭터 지도':['3D character map','3Dキャラクターマップ'], '캐릭터 지도':['Character map','キャラクターマップ'],
   '캐릭터 또는 작품 검색':['Search characters or titles','キャラクター・作品を検索'], '검색 결과 없음':['No results','検索結果なし'],

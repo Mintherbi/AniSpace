@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AniSpace | 3D 캐릭터 지도</title>
+  <script type="module" crossorigin src="./assets/index-CEgdnsqX.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-A8bqhC6l.css">
+</head>
+<body>
+  <main id="map" aria-label="3차원 캐릭터 지도"></main>
+  <header>
+    <strong><i data-lucide="orbit"></i>AniSpace</strong>
+    <div id="search"><i data-lucide="search"></i><input type="search" placeholder="캐릭터 또는 작품 검색" aria-label="캐릭터 또는 작품 검색" disabled><div id="results" hidden></div></div>
+    <select id="language" aria-label="언어"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select>
+    <button id="info" title="데이터 정보" aria-label="데이터 정보"><i data-lucide="info"></i></button>
+  </header>
+  <section id="summary"><div class="meta"><span></span><select id="projection" aria-label="좌표계" disabled><option value="pca">PCA / 3D</option><option value="umap">UMAP / 3D</option></select></div><h1>캐릭터 지도</h1><div id="counts"></div>
+    <a id="switch" hidden></a>
+    <button id="open-rank" disabled><span>작품별 분산 순위</span> ↗</button><small id="work-stats"></small>
+  </section>
+  <div id="loading" role="status">좌표 불러오는 중…</div>
+  <section id="local" hidden>
+    <p>지도 파일은 이 브라우저에서만 열리며 업로드되지 않습니다.</p>
+    <label>map.json.gz <input type="file" accept=".gz,.json"></label>
+  </section>
+  <aside><div class="mode"><select id="color-mode" aria-label="색상 기준"><option value="hair">머리색</option><option value="gender">성별</option><option value="credits">출연 작품 수</option><option value="role">배역</option></select><button id="toggle" aria-label="범례" aria-expanded="true"><i data-lucide="chevron-down"></i></button></div><div id="legend"></div></aside>
+  <div id="tools">
+    <button id="plus" title="확대" aria-label="확대"><i data-lucide="plus"></i></button>
+    <button id="minus" title="축소" aria-label="축소"><i data-lucide="minus"></i></button>
+    <button id="reset" title="시점 초기화" aria-label="시점 초기화"><i data-lucide="scan"></i></button>
+    <button id="spin" title="자동 회전" aria-label="자동 회전" aria-pressed="false"><i data-lucide="rotate-3d"></i></button>
+  </div>
+  <section id="tip" hidden><b></b><p></p><small></small></section>
+  <section id="profile" hidden aria-labelledby="character-name">
+    <div class="profile-bar">캐릭터 정보<button title="닫기" aria-label="캐릭터 정보 닫기"><i data-lucide="x"></i></button></div>
+    <div class="profile-body">
+      <div class="identity">
+        <div id="portrait"></div>
+        <div><h2 id="character-name"></h2><small id="co-stars"></small>
+          <a target="_blank" rel="noopener noreferrer">Bangumi <i data-lucide="arrow-up-right"></i></a>
+        </div>
+      </div>
+      <dl></dl>
+      <h3></h3><ul></ul>
+    </div>
+  </section>
+  <dialog><button aria-label="닫기"><i data-lucide="x"></i></button><h2>지도 데이터</h2><p>32차원 설명 벡터를 PCA는 전체 분산, UMAP은 가까운 이웃 중심으로 표시합니다. 두 지도의 거리와 분산 수치는 직접 비교할 수 없습니다.</p><p id="sources"></p><p>선은 지도에 있는 캐릭터 중 한 작품 이상에 함께 등록된 상대를 나타냅니다. 캐릭터 간 친밀도나 실제 대화를 의미하지 않습니다.</p></dialog>
+  <dialog id="ranking" aria-label="작품별 분산 순위">
+    <button id="close-rank" aria-label="순위 닫기"><i data-lucide="x"></i></button><h2>작품별 분산 순위</h2>
+    <small>작품 중심까지의 평균 제곱 거리 · 전체 배역 기준</small>
+    <div class="rank-controls">
+      <select id="space" aria-label="분산 공간"><option value="5">원본 32D</option><option value="6">PCA 3D</option><option value="9">UMAP 3D</option></select>
+      <select id="minimum" aria-label="최소 좌표 인원"><option value="2">2명 이상</option><option value="5">5명 이상</option><option value="10">10명 이상</option><option value="20">20명 이상</option></select>
+    </div>
+    <div class="rank-row rank-head"><span>순위</span><span>작품</span><span title="좌표 보유 인원 / 등록 인원">좌표/등록</span><span>분산 ↓</span></div>
+    <div id="rank-list"></div>
+    <footer><button id="prev" aria-label="이전 페이지">‹</button><span id="page"></span><button id="next" aria-label="다음 페이지">›</button></footer>
+  </dialog>
+</body>
+</html>

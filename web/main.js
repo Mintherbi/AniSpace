@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {format, t} from './i18n.js'
 import { setupRanking } from './ranking.js'
+import { demoMap } from './demo.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createIcons, Orbit, Search, Info, ChevronDown, Plus, Minus, Scan, Rotate3d, X, ArrowUpRight } from 'lucide'
 
@@ -25,13 +26,16 @@ function collapse(hidden) {
 el('#toggle').onclick = () => collapse(!el('#legend').hidden)
 collapse(innerWidth < 700 || innerHeight < 670)
 
-async function start() {
-  const response = await fetch('/map.json.gz')
-  if (!response.ok) throw Error('map.json.gz')
-  const blob = await response.blob()
+const local = new URLSearchParams(location.search).has('local')
+const demo = import.meta.env.PROD && !local
+async function readMap(blob) {
   const compressed = new Uint8Array(await blob.slice(0,1).arrayBuffer())[0] === 31
   const stream = compressed ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream()
-  const [points, works, umap] = await new Response(stream).json()
+  return new Response(stream).json()
+}
+
+function start([points, works, umap]) {
+  if (!points.length || !works.length || umap.length !== points.length) throw Error('Invalid map')
   const projection = el('#projection')
   const memberships = points.map(() => [])
   works.forEach((work, index) => work[2].forEach(cid => memberships[cid].push(index)))
@@ -146,14 +150,18 @@ async function start() {
     const peers = new Set(memberships[index].flatMap(work => works[work][2]))
     el('#character-name').textContent = name || `#${id}`
     el('#co-stars').textContent = t('함께 출연 {n}명',{n:format(peers.size-1)})
-    el('#profile a').href = `https://bgm.tv/character/${id}`
+    el('#profile a').hidden = demo
+    if (!demo) el('#profile a').href = `https://bgm.tv/character/${id}`
     const portrait = el('#portrait')
-    const image = new Image()
-    image.alt = `${name} ${t('프로필 사진')}`
-    image.referrerPolicy = 'no-referrer'
-    image.onerror = () => { if(portrait.contains(image)) portrait.textContent = t('사진 없음') }
-    portrait.replaceChildren(image)
-    image.src = `https://api.bgm.tv/v0/characters/${id}/image?type=medium`
+    portrait.hidden = import.meta.env.PROD || local
+    if (import.meta.env.DEV && !local) {
+      const image = new Image()
+      image.alt = `${name} ${t('프로필 사진')}`
+      image.referrerPolicy = 'no-referrer'
+      image.onerror = () => { if(portrait.contains(image)) portrait.textContent = t('사진 없음') }
+      portrait.replaceChildren(image)
+      image.src = `https://api.bgm.tv/v0/characters/${id}/image?type=medium`
+    }
     const facts = el('#profile dl')
     facts.replaceChildren()
     for(const [key,label] of Object.entries(fields)) {
@@ -410,9 +418,50 @@ async function start() {
     tip.style.top=`${Math.max(map.offsetTop+5,Math.min(innerHeight-tip.offsetHeight-8,top-tip.offsetHeight-12))}px`
   })
 }
-start().catch(error=>{
+function failed(error) {
   console.error(error)
-  const failed = () => {el('#loading').textContent=t('지도를 불러오지 못했습니다.')}
-  failed()
-  window.addEventListener('languagechange',failed)
-})
+  const status = el('#loading')
+  status.hidden = false
+  status.textContent = t('지도를 불러오지 못했습니다.')
+  if (local) el('#local').prepend(status)
+}
+async function launch() {
+  if (import.meta.env.PROD) {
+    const link = el('#switch')
+    link.hidden = false
+    link.href = local ? './' : '?local'
+    const translate = () => {
+      link.textContent = t(local ? '가상 데이터 체험' : '내 지도 파일 열기')
+      if (demo) {
+        el('h1').textContent = t('가상 데이터 체험')
+        el('dialog p').textContent = t('가상 캐릭터와 예시 좌표·순위입니다. 실제 분석 결과가 아닙니다.')
+      }
+    }
+    window.addEventListener('languagechange',translate)
+    translate()
+  }
+  if (demo) return start(demoMap())
+  if (local) {
+    el('#loading').hidden = true
+    el('#local').hidden = false
+    const picker = el('#local input')
+    picker.onchange = async () => {
+      const file = picker.files[0]
+      if (!file) return
+      picker.disabled = true
+      try {
+        start(await readMap(file))
+        el('#local').hidden = true
+      } catch (error) {
+        failed(error)
+        picker.value = ''
+        picker.disabled = false
+      }
+    }
+    return
+  }
+  const response = await fetch('/map.json.gz')
+  if (!response.ok) throw Error('map.json.gz')
+  start(await readMap(await response.blob()))
+}
+launch().catch(failed)
