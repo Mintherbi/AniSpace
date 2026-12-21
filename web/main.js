@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {format, t, workAliases, workTitle} from './i18n.js'
+import {characterAliases, characterName, format, localizedTitle, t, workAliases, workTitle} from './i18n.js'
 import { setupRanking } from './ranking.js'
 import { request, setupCatalog } from './catalog.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -121,7 +121,7 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
   const vector = index => new THREE.Vector3().fromArray(positions,index*3)
   let selected = -1, locked = false, dragging = false, origin, dirty = true, filter = 'all'
   const visibility = geometry.attributes.visiblePoint
-  let lookup
+  let lookup, publicWorks = []
   function clear() {
     lookup?.abort()
     locked = false
@@ -154,7 +154,7 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     if (index < 0) return
     selected = index
     if (publicCloud) {
-      el('#tip b').textContent = `#${points[index][0]}`
+      el('#tip b').textContent = characterName(points[index][0],points[index][1])
       tip.hidden = false
       canvas.style.cursor = 'pointer'
       dirty = true
@@ -164,10 +164,22 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     const peerCount = highlight(index)
     canvas.style.cursor = 'pointer'
     tip.hidden = false
-    el('#tip b').textContent = point[1]
+    el('#tip b').textContent = characterName(point[0],point[1])
     el('#tip p').textContent = activeWork ? workTitle(activeWork) : group.slice(0,3).map(work => workTitle(works[work])).join(' · ') + (group.length>3 ? ' '+t('외 {n}편',{n:group.length-3}) : '')
     const hair = t(palette[point[5] || 'unknown'][0]) + (point[5] ? ` (${t(point[6]?'프로필':'추정')})` : '')
     el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(peerCount)})}`
+  }
+  function translateProfile(index) {
+    const [id,original] = points[index]
+    const name = characterName(id,original)
+    el('#character-name').textContent = name
+    const image = el('#portrait img')
+    if (image) image.alt = `${name} ${t('프로필 사진')}`
+    el('#profile ul').replaceChildren(...publicWorks.map(work=>{
+      const item = document.createElement('li')
+      item.textContent = localizedTitle(work.id,work.name || work.name_cn || `#${work.id}`)
+      return item
+    }))
   }
   async function publicProfile(index) {
     const id = points[index][0]
@@ -180,7 +192,8 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     const facts = el('#profile dl')
     facts.replaceChildren()
     portrait.replaceChildren()
-    el('#character-name').textContent = `#${id}`
+    publicWorks = []
+    translateProfile(index)
     el('#profile .identity a').href = `https://bgm.tv/character/${id}`
     el('#credit').hidden = false
     status.textContent = t('불러오는 중…')
@@ -194,7 +207,8 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
         portrait.textContent = t('사진 없음')
         return
       }
-      el('#character-name').textContent = person.name || `#${id}`
+      points[index][1] = person.name
+      translateProfile(index)
       status.textContent = `#${id}`
       for (const {key,value} of person.infobox || []) {
         if (typeof value !== 'string' || !value) continue
@@ -203,16 +217,24 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
         detail.textContent = value
         facts.append(term,detail)
       }
-      if (!person.images?.medium) {
-        portrait.textContent = t('사진 없음')
-        return
-      }
-      showPhoto(person.images.medium,person.name,index)
+      if (person.images?.medium) showPhoto(person.images.medium,characterName(id,person.name),index)
+      else portrait.textContent = t('사진 없음')
     } catch (error) {
       if (signal.aborted) return
       console.error(error)
       status.textContent = t('Bangumi 조회에 실패했습니다. 잠시 후 다시 시도하세요.')
       portrait.textContent = t('사진 없음')
+      return
+    }
+    try {
+      const works = await request(`characters/${id}/subjects`,{signal})
+      if (signal.aborted) return
+      publicWorks = works.filter(work=>work.type===2)
+      translateProfile(index)
+    } catch (error) {
+      if (signal.aborted) return
+      console.error(error)
+      el('#profile ul').textContent = t('Bangumi 조회에 실패했습니다. 잠시 후 다시 시도하세요.')
     }
   }
   function showPhoto(url,name,index) {
@@ -275,12 +297,12 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
       return {title:workTitle(work),year,role:role && t(role)}
     }).sort((first,second)=>(second.year||0)-(first.year||0))
     const peers = new Set(memberships[index].flatMap(work => works[work][2]))
-    el('#character-name').textContent = name || `#${id}`
+    el('#character-name').textContent = characterName(id,name)
     el('#co-stars').textContent = t('함께 출연 {n}명',{n:format(peers.size-1)})
     el('#profile a').href = `https://bgm.tv/character/${id}`
     const portrait = el('#portrait')
     portrait.hidden = import.meta.env.PROD || local
-    if (import.meta.env.DEV && !local) showPhoto(`https://api.bgm.tv/v0/characters/${id}/image?type=medium`,name)
+    if (import.meta.env.DEV && !local) showPhoto(`https://api.bgm.tv/v0/characters/${id}/image?type=medium`,characterName(id,name))
     const facts = el('#profile dl')
     facts.replaceChildren()
     for(const [key,label] of Object.entries(fields)) {
@@ -477,7 +499,7 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     else select(hit)
   })
   const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\s/g,'')
-  const names = points.map(point=>normalize(point[1]||''))
+  const names = publicCloud ? [] : points.map(point=>normalize(characterAliases(point).join('\0')))
   const titles = works.map(work=>normalize(workAliases(work).join('\0')))
   input.disabled=publicCloud
   input.oninput = () => {
@@ -493,14 +515,14 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
         count++
         const button=document.createElement('button')
         const detail=document.createElement('small')
-        button.textContent=isWork?workTitle(works[index]):points[index][1]
+        button.textContent=isWork?workTitle(works[index]):characterName(points[index][0],points[index][1])
         detail.textContent=isWork?t('작품 · {n}명',{n:works[index][2].length}):workTitle(works[memberships[index][0]])
         button.append(detail)
         button.onclick=()=>{
           if(isWork) selectWork(works[index])
           else {
             reset()
-            input.value=points[index][1]
+            input.value=characterName(points[index][0],points[index][1])
             const offset=camera.position.clone().sub(controls.target)
             controls.target.copy(vector(index))
             camera.position.copy(controls.target).addScaledVector(offset,.7)
@@ -523,6 +545,7 @@ function start([points, works, umap], casts = works.map(work=>work[2])) {
     updateStats()
     for(const button of el('#legend').children) button.querySelector('i').nextSibling.data = t(button.dataset.label)
     if(locked && publicCloud) {
+      translateProfile(selected)
       el('#profile h3').textContent = t('함께 출연 {n}명',{n:format(highlight(selected))})
       return
     }

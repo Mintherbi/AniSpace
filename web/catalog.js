@@ -1,4 +1,4 @@
-import {localizedTitle, t} from './i18n.js'
+import {characterName, localizedTitle, t} from './i18n.js'
 
 const title = work => localizedTitle(work.id, work.name || work.name_cn || `#${work.id}`)
 
@@ -31,12 +31,18 @@ export function setupCatalog() {
   catalog.hidden = false
   catalog.prepend(document.querySelector('#switch'))
   let message = ''
-  let matches = [], selected = null
+  let matches = [], selected = null, characters = []
   function translate() {
     document.title = `AniSpace | ${t('작품 검색')}`
     status.textContent = message ? t(message) : ''
     matches.forEach((work, index) => { titles.children[index].textContent = title(work) })
     if (selected) heading.firstElementChild.textContent = title(selected)
+    characters.forEach((character,index) => {
+      const link = cast.children[index]
+      link.firstChild.textContent = characterName(character.id,character.name)
+      const role = ({主角:'주연',配角:'조연',客串:'카메오'})[character.relation]
+      link.querySelector('small').textContent = role ? t(role) : character.relation
+    })
   }
   window.addEventListener('languagechange', translate)
   translate()
@@ -45,6 +51,7 @@ export function setupCatalog() {
     catalog.ariaBusy = 'true'
     message = '불러오는 중…'
     selected = null
+    characters = []
     translate()
     cast.replaceChildren()
     heading.replaceChildren()
@@ -60,13 +67,12 @@ export function setupCatalog() {
   }
   function showCast(work) {
     return load(async () => {
-      const characters = await request(`subjects/${work.id}/characters`)
+      characters = await request(`subjects/${work.id}/characters`)
       selected = work
       heading.append(source('subject',work))
       cast.replaceChildren(...characters.map(character => {
         const link = source('character',character)
         const role = document.createElement('small')
-        role.textContent = character.relation
         link.append(role)
         return link
       }))
