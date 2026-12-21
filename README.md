@@ -54,7 +54,7 @@ print(duckdb.sql("""
 
 Settings → Pages → Source를 **GitHub Actions**로 설정한다. 3D 빌드 후 `web/dist/`의 `index.html`, `assets/`, `cloud.json.gz`를 루트에 반영해 `main`에 푸시하면 이 세 항목만 배포한다. 수동 재배포는 Actions → Deploy AniSpace to GitHub Pages → Run workflow에서 실행한다. `npm run build --prefix web`은 검색 전용 빌드다. 빌드에서는 `web/public/` 전체를 복사하지 않는다.
 
-3D 지도는 로컬 지도를 생성한 뒤 `npm run build:cloud --prefix web`으로 빌드한다. `web/dist/cloud.json.gz`에는 `[Bangumi 캐릭터 ID, PCA x, y, z, UMAP x, y, z]`만 저장한다. ID로 원본 조회가 가능하므로 익명 데이터가 아니다. 점을 선택하면 Bangumi API에서 프로필과 사진을 요청한다. 사진이 로드되면 투명도를 가중치로 사용해 sRGB 채널별 평균을 계산하고 해당 점과 프로필에 반영한다. 아직 읽지 않은 사진은 회색이며 새로고침하면 초기화된다. 작품 검색은 `?search`, 외부 조회 없는 파일 열기는 `?local`을 사용한다.
+3D 지도는 로컬 지도를 생성한 뒤 `npm run build:cloud --prefix web`으로 빌드한다. `web/dist/cloud.json.gz`의 `rows`는 `[Bangumi 캐릭터 ID, PCA x, y, z, UMAP x, y, z, 머리색]`, `casts`는 두 명 이상인 작품별 점 번호 묶음이다. 작품명은 포함하지 않으며 ID로 원본 조회가 가능하므로 익명 데이터가 아니다. 점을 선택하면 모든 공동 출연진을 중복 없이 연결하고 Bangumi API에서 프로필과 사진을 요청한다. 초기 색은 머리색(미확인은 회색)이다. 사진 로드 후 투명도로 가중한 sRGB 채널별 평균색으로 갱신하며 이 브라우저의 로컬 저장소에 ID별 색상 코드만 저장한다. 작품 검색은 `?search`, 외부 조회 없는 파일 열기는 `?local`을 사용한다.
 
 분석 완료 후 루트에서 아래 명령을 실행한다. 생성 데이터는 Git에서 제외되며 로컬 연구용이다. 개발 서버의 기본 화면에서는 캐릭터 선택 시 Bangumi API에 사진을 요청한다.
 

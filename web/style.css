@@ -1,5 +1,5 @@
 @import '@fontsource-variable/space-grotesk';
-.cloud #search,.cloud aside,.cloud #open-rank,.cloud dialog:first-of-type p:last-child{display:none}
+.cloud #search,.cloud aside,.cloud #open-rank{display:none}
 #browse{pointer-events:auto;color:var(--mint);line-height:2}
 #profile #credit a{display:inline}
 #profile #credit[hidden]{display:none}

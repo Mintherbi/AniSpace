@@ -36,26 +36,39 @@ async function readMap(blob) {
   return new Response(stream).json()
 }
 
-function start([points, works, umap]) {
+function start([points, works, umap], casts = works.map(work=>work[2])) {
   if (!points.length || (!publicCloud && !works.length) || umap.length !== points.length) throw Error('Invalid map')
   const projection = el('#projection')
   const memberships = points.map(() => [])
-  works.forEach((work, index) => work[2].forEach(cid => memberships[cid].push(index)))
+  casts.forEach((cast, index) => cast.forEach(cid => memberships[cid].push(index)))
+  const photoColors = new Map()
+  if (publicCloud) {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith('anispace.photo.')) continue
+        const color = localStorage.getItem(key)
+        if (/^#[0-9a-f]{6}$/.test(color)) photoColors.set(Number(key.split('.')[2]),color)
+      }
+    } catch (error) {
+      console.warn('Cannot read portrait colors',error)
+    }
+  }
   const counts = {all:points.length}
   const positions = [], colors = [], kinds = []
   for (const point of points) {
     const key = point[5] || 'unknown'
     counts[key] = (counts[key] || 0) + 1
     positions.push(...point.slice(2,5).map(value => value / 100000))
-    const tint = new THREE.Color(palette[key][1])
+    const photo = photoColors.get(point[0])
+    const tint = new THREE.Color(photo || palette[key][1])
     colors.push(...tint.toArray())
-    kinds.push(key === 'unknown' ? 0 : key === 'black' ? 2 : 1)
+    kinds.push(photo ? 1 : key === 'unknown' ? 0 : key === 'black' ? 2 : 1)
   }
   const explicit = points.filter(point => point[6]).length
   function localizeSummary() {
     if (publicCloud) {
       el('#counts').textContent = `${format(points.length)} ${t('캐릭터')}`
-      el('#sources').textContent = t('점을 선택하면 Bangumi에 캐릭터 ID를 보내 프로필과 사진을 불러옵니다.')
+      el('#sources').textContent = t('머리색으로 시작하며 미확인은 회색입니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.')
       return
     }
     el('#counts').innerHTML = `<b>${format(points.length)}</b> ${t('캐릭터')} <b>${format(works.length)}</b> ${t('작품 수')}`
@@ -121,27 +134,8 @@ function start([points, works, umap]) {
     canvas.style.cursor = 'grab'
     dirty = true
   }
-  function markPoint(index) {
-    markers.material.color.fromBufferAttribute(geometry.attributes.tint,index)
-    markers.geometry.dispose()
-    markers.geometry = new THREE.BufferGeometry().setFromPoints([vector(index)])
-    markers.visible = true
-  }
-  function show(index) {
-    if (index === selected) return
-    clear()
-    if (index < 0) return
-    selected = index
-    if (publicCloud) {
-      markPoint(index)
-      el('#tip b').textContent = `#${points[index][0]}`
-      tip.hidden = false
-      canvas.style.cursor = 'pointer'
-      dirty = true
-      return
-    }
-    const point = points[index], group = memberships[index]
-    const others = new Set(activeWork ? activeWork[2] : group.flatMap(work => works[work][2]))
+  function highlight(index) {
+    const others = new Set(activeWork ? activeWork[2] : memberships[index].flatMap(work => casts[work]))
     others.delete(index)
     const center = vector(index), ends = [...others].map(vector)
     links.geometry.dispose()
@@ -151,15 +145,33 @@ function start([points, works, umap]) {
     markers.visible = true
     links.visible = ends.length > 0
     uniforms.fade.value = .28
+    dirty = true
+    return others.size
+  }
+  function show(index) {
+    if (index === selected) return
+    clear()
+    if (index < 0) return
+    selected = index
+    if (publicCloud) {
+      el('#tip b').textContent = `#${points[index][0]}`
+      tip.hidden = false
+      canvas.style.cursor = 'pointer'
+      dirty = true
+      return
+    }
+    const point = points[index], group = memberships[index]
+    const peerCount = highlight(index)
     canvas.style.cursor = 'pointer'
     tip.hidden = false
     el('#tip b').textContent = point[1]
     el('#tip p').textContent = activeWork ? workTitle(activeWork) : group.slice(0,3).map(work => workTitle(works[work])).join(' · ') + (group.length>3 ? ' '+t('외 {n}편',{n:group.length-3}) : '')
     const hair = t(palette[point[5] || 'unknown'][0]) + (point[5] ? ` (${t(point[6]?'프로필':'추정')})` : '')
-    el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(others.size)})}`
+    el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(peerCount)})}`
   }
   async function publicProfile(index) {
-  const id = points[index][0]
+    const id = points[index][0]
+    el('#profile h3').textContent = t('함께 출연 {n}명',{n:format(highlight(index))})
     lookup?.abort()
     lookup = new AbortController()
     const {signal} = lookup
@@ -233,8 +245,13 @@ function start([points, works, umap]) {
         kinds[index] = 1
         geometry.attributes.kind.setX(index,1)
         geometry.attributes.kind.needsUpdate = true
-        markers.material.color.copy(tint)
-        el('#co-stars').textContent = `#${points[index][0]} · #${tint.getHexString()}`
+        const id = points[index][0], hex = `#${tint.getHexString()}`
+        el('#co-stars').textContent = `#${id} · ${hex}`
+        try {
+          localStorage.setItem(`anispace.photo.${id}`,hex)
+        } catch (error) {
+          console.warn('Cannot save portrait color',error)
+        }
         dirty = true
       }
     }
@@ -377,7 +394,7 @@ function start([points, works, umap]) {
     updateStats()
     frame()
     if(pinned>=0) {
-      if (publicCloud) markPoint(pinned)
+      if (publicCloud) highlight(pinned)
       else select(pinned)
     }
   }
@@ -505,7 +522,10 @@ function start([points, works, umap]) {
     localizeSummary()
     updateStats()
     for(const button of el('#legend').children) button.querySelector('i').nextSibling.data = t(button.dataset.label)
-    if(locked && publicCloud) return
+    if(locked && publicCloud) {
+      el('#profile h3').textContent = t('함께 출연 {n}명',{n:format(highlight(selected))})
+      return
+    }
     if(locked) select(selected)
     else if(selected>=0) clear()
     if(!results.hidden) input.oninput()
@@ -552,10 +572,10 @@ async function launch() {
   if (publicCloud) {
     document.body.classList.add('cloud')
     el('#browse').hidden = false
-    const response = await fetch('./cloud.json.gz')
+    const response = await fetch('./cloud.json.gz?v=2')
     if (!response.ok) throw Error(`Cloud HTTP ${response.status}`)
-    const rows = await readMap(await response.blob())
-    return start([rows.map(([id,x,y,z])=>[id,'',x,y,z]), [], rows.map(row=>row.slice(4))])
+    const {rows,casts} = await readMap(await response.blob())
+    return start([rows.map(([id,x,y,z,,,,hair])=>[id,'',x,y,z,hair]), [], rows.map(row=>row.slice(4,7))], casts)
   }
   if (import.meta.env.PROD && !local) return setupCatalog()
   if (local) {

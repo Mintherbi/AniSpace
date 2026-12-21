@@ -1,7 +1,7 @@
 import titles from './titles.json'
 
 const messages = {
-  '점을 선택하면 Bangumi에 캐릭터 ID를 보내 프로필과 사진을 불러옵니다.':['Select a point to send its character ID to Bangumi for a profile and photo.','点を選択するとキャラクターIDをBangumiに送り、プロフィールと画像を取得します。'],
+  '머리색으로 시작하며 미확인은 회색입니다. 점을 선택하면 Bangumi에 ID를 보내 사진 평균색을 이 브라우저에 저장하고 공동 출연진을 강조합니다.':['Points start with hair colors, gray if unknown. Selecting a point sends its ID to Bangumi, saves the average portrait color in this browser and highlights co-stars.','初期色は髪色で、不明な場合は灰色です。点を選ぶとIDをBangumiに送り、画像の平均色をこのブラウザに保存して共演者を強調します。'],
   '공개 프로필 없음':['No public profile','公開プロフィールなし'],
   '작품 검색':['Search anime','作品検索'],
   '작품명':['Anime title','作品名'],
