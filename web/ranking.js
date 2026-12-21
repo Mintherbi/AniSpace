@@ -1,4 +1,4 @@
-import {format, t} from './i18n.js'
+import {format, t, workTitle} from './i18n.js'
 
 export function setupRanking(works, selectWork) {
   const dialog = document.querySelector('#ranking')
@@ -15,8 +15,8 @@ export function setupRanking(works, selectWork) {
     list.replaceChildren(...sorted.slice(offset, offset + size).map((work, index) => {
       const button = document.createElement('button')
       button.className = 'rank-row'
-      button.title = work[0]
-      for (const text of [offset+index+1, work[0], `${work[2].length}/${work[7]}`, work[space.value].toFixed(5)]) {
+      button.title = workTitle(work)
+      for (const text of [offset+index+1, button.title, `${work[2].length}/${work[7]}`, work[space.value].toFixed(5)]) {
         const cell = document.createElement('span')
         cell.textContent = text
         button.append(cell)
@@ -38,6 +38,7 @@ export function setupRanking(works, selectWork) {
   previous.onclick = () => { page--; render() }
   next.onclick = () => { page++; render() }
   space.onchange = minimum.onchange = sort
+  window.addEventListener('languagechange', () => { if (dialog.open) render() })
   document.querySelector('#close-rank').onclick = () => dialog.close()
   const open = document.querySelector('#open-rank')
   open.disabled = false

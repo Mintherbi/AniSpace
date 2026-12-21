@@ -1,6 +1,7 @@
 {
   "scripts": {
-    "build": "vite build --base ./"
+    "build": "vite build --base ./",
+    "build:cloud": "vite build --base ./ --mode cloud && node export-cloud.mjs"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",

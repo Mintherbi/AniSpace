@@ -1,4 +1,8 @@
 @import '@fontsource-variable/space-grotesk';
+.cloud #search,.cloud aside,.cloud #open-rank,.cloud dialog:first-of-type p:last-child{display:none}
+#browse{pointer-events:auto;color:var(--mint);line-height:2}
+#profile #credit a{display:inline}
+#profile #credit[hidden]{display:none}
 .catalog #summary,.catalog #tools,.catalog aside,.catalog #search,.catalog #info,.catalog #loading,.catalog #map{display:none}
 #catalog{height:calc(100dvh - 68px);overflow:auto;padding:32px max(20px, calc(50% - 420px));line-height:1.6}
 #catalog a{color:var(--mint);overflow-wrap:anywhere}

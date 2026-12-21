@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import {format, t} from './i18n.js'
+import {format, t, workAliases, workTitle} from './i18n.js'
 import { setupRanking } from './ranking.js'
-import { setupCatalog } from './catalog.js'
+import { request, setupCatalog } from './catalog.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createIcons, Orbit, Search, Info, ChevronDown, Plus, Minus, Scan, Rotate3d, X, ArrowUpRight } from 'lucide'
 
@@ -26,7 +26,10 @@ function collapse(hidden) {
 el('#toggle').onclick = () => collapse(!el('#legend').hidden)
 collapse(innerWidth < 700 || innerHeight < 670)
 
-const local = new URLSearchParams(location.search).has('local')
+const params = new URLSearchParams(location.search)
+const local = params.has('local')
+const cloudBuild = import.meta.env.MODE === 'cloud'
+const publicCloud = cloudBuild && !local && !params.has('search')
 async function readMap(blob) {
   const compressed = new Uint8Array(await blob.slice(0,1).arrayBuffer())[0] === 31
   const stream = compressed ? blob.stream().pipeThrough(new DecompressionStream('gzip')) : blob.stream()
@@ -34,7 +37,7 @@ async function readMap(blob) {
 }
 
 function start([points, works, umap]) {
-  if (!points.length || !works.length || umap.length !== points.length) throw Error('Invalid map')
+  if (!points.length || (!publicCloud && !works.length) || umap.length !== points.length) throw Error('Invalid map')
   const projection = el('#projection')
   const memberships = points.map(() => [])
   works.forEach((work, index) => work[2].forEach(cid => memberships[cid].push(index)))
@@ -44,11 +47,17 @@ function start([points, works, umap]) {
     const key = point[5] || 'unknown'
     counts[key] = (counts[key] || 0) + 1
     positions.push(...point.slice(2,5).map(value => value / 100000))
-    colors.push(...new THREE.Color(palette[key][1]).toArray())
+    const tint = new THREE.Color(palette[key][1])
+    colors.push(...tint.toArray())
     kinds.push(key === 'unknown' ? 0 : key === 'black' ? 2 : 1)
   }
   const explicit = points.filter(point => point[6]).length
   function localizeSummary() {
+    if (publicCloud) {
+      el('#counts').textContent = `${format(points.length)} ${t('캐릭터')}`
+      el('#sources').textContent = t('점을 선택하면 Bangumi에 캐릭터 ID를 보내 프로필과 사진을 불러옵니다.')
+      return
+    }
     el('#counts').innerHTML = `<b>${format(points.length)}</b> ${t('캐릭터')} <b>${format(works.length)}</b> ${t('작품 수')}`
     el('#sources').textContent = t('머리색은 프로필 명시 {a}명, 설명에서 추출한 후보 {b}명입니다. 후보는 오탐이 있을 수 있습니다. 미확인 {c}명은 작은 회색 점입니다.', {
       a:format(explicit), b:format(points.length-counts.unknown-explicit), c:format(counts.unknown)
@@ -99,7 +108,9 @@ function start([points, works, umap]) {
   const vector = index => new THREE.Vector3().fromArray(positions,index*3)
   let selected = -1, locked = false, dragging = false, origin, dirty = true, filter = 'all'
   const visibility = geometry.attributes.visiblePoint
+  let lookup
   function clear() {
+    lookup?.abort()
     locked = false
     profile.hidden = true
     el('#portrait').replaceChildren()
@@ -110,11 +121,25 @@ function start([points, works, umap]) {
     canvas.style.cursor = 'grab'
     dirty = true
   }
+  function markPoint(index) {
+    markers.material.color.fromBufferAttribute(geometry.attributes.tint,index)
+    markers.geometry.dispose()
+    markers.geometry = new THREE.BufferGeometry().setFromPoints([vector(index)])
+    markers.visible = true
+  }
   function show(index) {
     if (index === selected) return
     clear()
     if (index < 0) return
     selected = index
+    if (publicCloud) {
+      markPoint(index)
+      el('#tip b').textContent = `#${points[index][0]}`
+      tip.hidden = false
+      canvas.style.cursor = 'pointer'
+      dirty = true
+      return
+    }
     const point = points[index], group = memberships[index]
     const others = new Set(activeWork ? activeWork[2] : group.flatMap(work => works[work][2]))
     others.delete(index)
@@ -129,9 +154,93 @@ function start([points, works, umap]) {
     canvas.style.cursor = 'pointer'
     tip.hidden = false
     el('#tip b').textContent = point[1]
-    el('#tip p').textContent = activeWork ? activeWork[0] : group.slice(0,3).map(work => works[work][0]).join(' · ') + (group.length>3 ? ' '+t('외 {n}편',{n:group.length-3}) : '')
+    el('#tip p').textContent = activeWork ? workTitle(activeWork) : group.slice(0,3).map(work => workTitle(works[work])).join(' · ') + (group.length>3 ? ' '+t('외 {n}편',{n:group.length-3}) : '')
     const hair = t(palette[point[5] || 'unknown'][0]) + (point[5] ? ` (${t(point[6]?'프로필':'추정')})` : '')
     el('#tip small').textContent = `${t('머리색')}: ${hair}  ·  ${t('함께 출연 {n}명',{n:format(others.size)})}`
+  }
+  async function publicProfile(index) {
+  const id = points[index][0]
+    lookup?.abort()
+    lookup = new AbortController()
+    const {signal} = lookup
+    const portrait = el('#portrait')
+    const status = el('#co-stars')
+    const facts = el('#profile dl')
+    facts.replaceChildren()
+    portrait.replaceChildren()
+    el('#character-name').textContent = `#${id}`
+    el('#profile .identity a').href = `https://bgm.tv/character/${id}`
+    el('#credit').hidden = false
+    status.textContent = t('불러오는 중…')
+    profile.hidden = false
+    el('.profile-body').scrollTop = 0
+    try {
+      const person = await request(`characters/${id}`,{signal})
+      if (signal.aborted) return
+      if (person.id !== id || person.locked || person.nsfw) {
+        status.textContent = t('공개 프로필 없음')
+        portrait.textContent = t('사진 없음')
+        return
+      }
+      el('#character-name').textContent = person.name || `#${id}`
+      status.textContent = `#${id}`
+      for (const {key,value} of person.infobox || []) {
+        if (typeof value !== 'string' || !value) continue
+        const term = document.createElement('dt'), detail = document.createElement('dd')
+        term.textContent = key
+        detail.textContent = value
+        facts.append(term,detail)
+      }
+      if (!person.images?.medium) {
+        portrait.textContent = t('사진 없음')
+        return
+      }
+      showPhoto(person.images.medium,person.name,index)
+    } catch (error) {
+      if (signal.aborted) return
+      console.error(error)
+      status.textContent = t('Bangumi 조회에 실패했습니다. 잠시 후 다시 시도하세요.')
+      portrait.textContent = t('사진 없음')
+    }
+  }
+  function showPhoto(url,name,index) {
+    const portrait = el('#portrait')
+    const image = new Image()
+    image.alt = `${name} ${t('프로필 사진')}`
+    image.referrerPolicy = 'no-referrer'
+    if (publicCloud) {
+      image.crossOrigin = 'anonymous'
+      image.onload = () => {
+        if (!portrait.contains(image)) return
+        const canvas = document.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(image,0,0)
+        const {data} = ctx.getImageData(0,0,canvas.width,canvas.height)
+        let r=0, g=0, b=0, weight=0
+        for (let i=0; i<data.length; i+=4) {
+          const alpha = data[i+3]
+          r += data[i]*alpha
+          g += data[i+1]*alpha
+          b += data[i+2]*alpha
+          weight += alpha
+        }
+        if (!weight) return
+        const tint = new THREE.Color().setRGB(r/weight/255,g/weight/255,b/weight/255,THREE.SRGBColorSpace)
+        geometry.attributes.tint.setXYZ(index,tint.r,tint.g,tint.b)
+        geometry.attributes.tint.needsUpdate = true
+        kinds[index] = 1
+        geometry.attributes.kind.setX(index,1)
+        geometry.attributes.kind.needsUpdate = true
+        markers.material.color.copy(tint)
+        el('#co-stars').textContent = `#${points[index][0]} · #${tint.getHexString()}`
+        dirty = true
+      }
+    }
+    image.onerror = () => { if(portrait.contains(image)) portrait.textContent = t('사진 없음') }
+    portrait.replaceChildren(image)
+    image.src = url
   }
   function select(index) {
     pending = null
@@ -140,11 +249,13 @@ function start([points, works, umap]) {
     locked = true
     tip.hidden = true
     if(innerWidth < 700) collapse(true)
+    if (publicCloud) return publicProfile(index)
     const [id,name,,,,color,explicit,details] = points[index]
     const credits = memberships[index].map(workIndex => {
-      const [title,,cast,parts,year] = works[workIndex]
+      const work = works[workIndex]
+      const [,,cast,parts,year] = work
       const role = roles[parts[cast.indexOf(index)]]
-      return {title,year,role:role && t(role)}
+      return {title:workTitle(work),year,role:role && t(role)}
     }).sort((first,second)=>(second.year||0)-(first.year||0))
     const peers = new Set(memberships[index].flatMap(work => works[work][2]))
     el('#character-name').textContent = name || `#${id}`
@@ -152,14 +263,7 @@ function start([points, works, umap]) {
     el('#profile a').href = `https://bgm.tv/character/${id}`
     const portrait = el('#portrait')
     portrait.hidden = import.meta.env.PROD || local
-    if (import.meta.env.DEV && !local) {
-      const image = new Image()
-      image.alt = `${name} ${t('프로필 사진')}`
-      image.referrerPolicy = 'no-referrer'
-      image.onerror = () => { if(portrait.contains(image)) portrait.textContent = t('사진 없음') }
-      portrait.replaceChildren(image)
-      image.src = `https://api.bgm.tv/v0/characters/${id}/image?type=medium`
-    }
+    if (import.meta.env.DEV && !local) showPhoto(`https://api.bgm.tv/v0/characters/${id}/image?type=medium`,name)
     const facts = el('#profile dl')
     facts.replaceChildren()
     for(const [key,label] of Object.entries(fields)) {
@@ -184,7 +288,7 @@ function start([points, works, umap]) {
     el('.profile-body').scrollTop = 0
   }
   el('#profile button').onclick = clear
-  let activeWork = null
+  let activeWork = null, showingWorkTitle = false
   const colorKeys = []
   const mode = el('#color-mode')
   const palettes = {
@@ -206,6 +310,10 @@ function start([points, works, umap]) {
     for (const button of el('#legend').children) button.setAttribute('aria-pressed', String(button.dataset.key===key))
   }
   function recolor() {
+    if (publicCloud) {
+      clear()
+      return
+    }
     const scheme = palettes[mode.value]
     const cast = activeWork && new Map(activeWork[2].map((index,slot)=>[index,activeWork[3][slot]]))
     const totals = {all:cast ? cast.size : points.length}
@@ -244,7 +352,7 @@ function start([points, works, umap]) {
     reset(work)
     if(innerWidth<700) collapse(true)
   }
-  setupRanking(works,(work,space)=>{
+  if (!publicCloud) setupRanking(works,(work,space)=>{
     if(space==='6' || space==='9') {
       const next = space==='9' ? 'umap' : 'pca'
       if(projection.value!==next) {
@@ -257,7 +365,7 @@ function start([points, works, umap]) {
   function changeProjection() {
     const pinned = locked ? selected : -1
     pending = null
-    clear()
+    if (!publicCloud || pinned < 0) clear()
     const nonlinear = projection.value==='umap'
     points.forEach((point,index)=>{
       const source = nonlinear ? umap[index] : point
@@ -268,7 +376,10 @@ function start([points, works, umap]) {
     geometry.computeBoundingSphere()
     updateStats()
     frame()
-    if(pinned>=0) select(pinned)
+    if(pinned>=0) {
+      if (publicCloud) markPoint(pinned)
+      else select(pinned)
+    }
   }
   projection.onchange=changeProjection
   projection.disabled=false
@@ -277,7 +388,8 @@ function start([points, works, umap]) {
     el('#spin').setAttribute('aria-pressed','false')
     activeWork = work
     uniforms.isolated.value = work ? 1 : 0
-    input.value = work ? work[0] : ''
+    showingWorkTitle = !!work
+    input.value = work ? workTitle(work) : ''
     updateStats()
     results.hidden = true
     recolor()
@@ -349,9 +461,10 @@ function start([points, works, umap]) {
   })
   const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\s/g,'')
   const names = points.map(point=>normalize(point[1]||''))
-  const titles = works.map(work=>normalize(`${work[0]} ${work[1]}`))
-  input.disabled=false
+  const titles = works.map(work=>normalize(workAliases(work).join('\0')))
+  input.disabled=publicCloud
   input.oninput = () => {
+    showingWorkTitle = false
     const query=normalize(input.value)
     results.replaceChildren()
     results.hidden=!query
@@ -363,8 +476,8 @@ function start([points, works, umap]) {
         count++
         const button=document.createElement('button')
         const detail=document.createElement('small')
-        button.textContent=isWork?works[index][0]:points[index][1]
-        detail.textContent=isWork?t('작품 · {n}명',{n:works[index][2].length}):works[memberships[index][0]][0]
+        button.textContent=isWork?workTitle(works[index]):points[index][1]
+        detail.textContent=isWork?t('작품 · {n}명',{n:works[index][2].length}):workTitle(works[memberships[index][0]])
         button.append(detail)
         button.onclick=()=>{
           if(isWork) selectWork(works[index])
@@ -388,9 +501,11 @@ function start([points, works, umap]) {
     el('#work-stats').textContent = work ? `${t('좌표')} ${work[2].length}/${work[7]} · 32D ${work[5].toFixed(4)} · ${projection.value.toUpperCase()} ${work[axis].toFixed(4)}` : ''
   }
   window.addEventListener('languagechange',()=>{
+    if(showingWorkTitle) input.value = workTitle(activeWork)
     localizeSummary()
     updateStats()
     for(const button of el('#legend').children) button.querySelector('i').nextSibling.data = t(button.dataset.label)
+    if(locked && publicCloud) return
     if(locked) select(selected)
     else if(selected>=0) clear()
     if(!results.hidden) input.oninput()
@@ -428,9 +543,19 @@ async function launch() {
     const link = el('#switch')
     link.hidden = false
     link.href = local ? './' : '?local'
-    const translate = () => {link.textContent = t(local ? '작품 검색' : '내 지도 파일 열기')}
+    const back = cloudBuild && !publicCloud
+    if (back) link.href = './'
+    const translate = () => {link.textContent = t(back ? '캐릭터 지도' : local ? '작품 검색' : '내 지도 파일 열기')}
     window.addEventListener('languagechange',translate)
     translate()
+  }
+  if (publicCloud) {
+    document.body.classList.add('cloud')
+    el('#browse').hidden = false
+    const response = await fetch('./cloud.json.gz')
+    if (!response.ok) throw Error(`Cloud HTTP ${response.status}`)
+    const rows = await readMap(await response.blob())
+    return start([rows.map(([id,x,y,z])=>[id,'',x,y,z]), [], rows.map(row=>row.slice(4))])
   }
   if (import.meta.env.PROD && !local) return setupCatalog()
   if (local) {

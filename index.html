@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>AniSpace | 3D 캐릭터 지도</title>
-  <script type="module" crossorigin src="./assets/index-CERhtIjn.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DroM6xGK.css">
+  <script type="module" crossorigin src="./assets/index-CiCct54r.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DX6sWMxQ.css">
 </head>
 <body>
   <main id="map" aria-label="3차원 캐릭터 지도"></main>
@@ -30,6 +30,7 @@
   </section>
   <section id="summary"><div class="meta"><span></span><select id="projection" aria-label="좌표계" disabled><option value="pca">PCA / 3D</option><option value="umap">UMAP / 3D</option></select></div><h1>캐릭터 지도</h1><div id="counts"></div>
     <a id="switch" hidden></a>
+    <a id="browse" href="?search" hidden>작품 검색</a>
     <button id="open-rank" disabled><span>작품별 분산 순위</span> ↗</button><small id="work-stats"></small>
   </section>
   <div id="loading" role="status">좌표 불러오는 중…</div>
@@ -55,6 +56,7 @@
         </div>
       </div>
       <dl></dl>
+      <small id="credit" hidden><a href="https://bgm.tv/about/copyright" target="_blank" rel="noreferrer">Bangumi Wiki · contributors</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a></small>
       <h3></h3><ul></ul>
     </div>
   </section>

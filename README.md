@@ -48,9 +48,13 @@ print(duckdb.sql("""
 
 ## 3D 캐릭터 지도
 
-[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 검색 시 작품명을 Bangumi 공식 API로 보내며, 작품을 선택하면 해당 작품의 캐릭터 이름과 배역을 조회한다. 출처는 [Bangumi Wiki 기여자](https://bgm.tv/about/copyright), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)이며 이름·배역을 발췌해 표시한다. **내 지도 파일 열기**에서 직접 생성한 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리한다. 공개판은 사진을 요청하지 않는다. Bangumi 링크를 직접 열면 해당 사이트로 이동한다.
+[GitHub Pages](https://mintherbi.github.io/AniSpace/)는 3D 지도로 시작한다. 작품 검색 시 작품명을 Bangumi 공식 API로 보내며, 작품을 선택하면 해당 작품의 캐릭터 이름과 배역을 조회한다. 출처는 [Bangumi Wiki 기여자](https://bgm.tv/about/copyright), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)이며 이름·배역·프로필을 발췌해 표시한다. 사진의 권리는 원저작자에게 있다. **내 지도 파일 열기**에서 직접 생성한 `web/public/map.json.gz`를 선택하면 브라우저 메모리에서만 처리하며 사진을 요청하지 않는다.
 
-`main` 루트에서 Pages를 제공한다. 변경 시 루트에서 `npm run build --prefix web`을 실행하고 `web/dist/`의 `index.html`과 `assets/`만 루트에 반영한다. 빌드에서는 `web/public/` 전체를 제외한다.
+작품 검색과 지도는 [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing)(CC0)의 Bangumi 작품 ID(P5732)별 한국어·영어 레이블을 `web/titles.json`에서 읽는다. 공식 배급명과 다를 수 있으며, 해당 언어 제목이 없거나 일본어를 선택하면 원제를 표시한다. 지도에서는 표시 언어와 관계없이 원제와 등록된 번역 제목으로 검색할 수 있다.
+
+`main` 루트에서 Pages를 제공한다. 3D 빌드 후 `web/dist/`의 `index.html`, `assets/`, `cloud.json.gz`를 루트에 반영한다. `npm run build --prefix web`은 검색 전용 빌드다. 빌드에서는 `web/public/` 전체를 복사하지 않는다.
+
+3D 지도는 로컬 지도를 생성한 뒤 `npm run build:cloud --prefix web`으로 빌드한다. `web/dist/cloud.json.gz`에는 `[Bangumi 캐릭터 ID, PCA x, y, z, UMAP x, y, z]`만 저장한다. ID로 원본 조회가 가능하므로 익명 데이터가 아니다. 점을 선택하면 Bangumi API에서 프로필과 사진을 요청한다. 사진이 로드되면 투명도를 가중치로 사용해 sRGB 채널별 평균을 계산하고 해당 점과 프로필에 반영한다. 아직 읽지 않은 사진은 회색이며 새로고침하면 초기화된다. 작품 검색은 `?search`, 외부 조회 없는 파일 열기는 `?local`을 사용한다.
 
 분석 완료 후 루트에서 아래 명령을 실행한다. 생성 데이터는 Git에서 제외되며 로컬 연구용이다. 개발 서버의 기본 화면에서는 캐릭터 선택 시 Bangumi API에 사진을 요청한다.
 

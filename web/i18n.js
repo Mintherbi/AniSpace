@@ -1,4 +1,8 @@
+import titles from './titles.json'
+
 const messages = {
+  '점을 선택하면 Bangumi에 캐릭터 ID를 보내 프로필과 사진을 불러옵니다.':['Select a point to send its character ID to Bangumi for a profile and photo.','点を選択するとキャラクターIDをBangumiに送り、プロフィールと画像を取得します。'],
+  '공개 프로필 없음':['No public profile','公開プロフィールなし'],
   '작품 검색':['Search anime','作品検索'],
   '작품명':['Anime title','作品名'],
   '검색':['Search','検索'],
@@ -42,6 +46,9 @@ let locale = 'ko'
 try { locale = localStorage.getItem('anispace.language') || locale } catch {}
 if (!languages.includes(locale)) locale = 'ko'
 export const format = value => value.toLocaleString(locale)
+export const localizedTitle = (id, original) => titles[id]?.[locale] || original
+export const workTitle = work => localizedTitle(work[8], work[0] || work[1])
+export const workAliases = work => [work[0], work[1], ...Object.values(titles[work[8]] || {})]
 export function t(key, params = {}) {
   const template = messages[key]?.[languages.indexOf(locale)] ?? key
   return template.replace(/\{(\w+)\}/g, (_, name) => params[name])

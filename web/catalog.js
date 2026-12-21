@@ -1,6 +1,8 @@
-import {t} from './i18n.js'
+import {localizedTitle, t} from './i18n.js'
 
-async function request(path, options) {
+const title = work => localizedTitle(work.id, work.name || work.name_cn || `#${work.id}`)
+
+export async function request(path, options) {
   const response = await fetch(`https://api.bgm.tv/v0/${path}`, {
     ...options, credentials:'omit', cache:'no-store', referrerPolicy:'no-referrer'
   })
@@ -29,9 +31,12 @@ export function setupCatalog() {
   catalog.hidden = false
   catalog.prepend(document.querySelector('#switch'))
   let message = ''
+  let matches = [], selected = null
   function translate() {
     document.title = `AniSpace | ${t('작품 검색')}`
     status.textContent = message ? t(message) : ''
+    matches.forEach((work, index) => { titles.children[index].textContent = title(work) })
+    if (selected) heading.firstElementChild.textContent = title(selected)
   }
   window.addEventListener('languagechange', translate)
   translate()
@@ -39,6 +44,7 @@ export function setupCatalog() {
     if (catalog.ariaBusy === 'true') return
     catalog.ariaBusy = 'true'
     message = '불러오는 중…'
+    selected = null
     translate()
     cast.replaceChildren()
     heading.replaceChildren()
@@ -55,6 +61,7 @@ export function setupCatalog() {
   function showCast(work) {
     return load(async () => {
       const characters = await request(`subjects/${work.id}/characters`)
+      selected = work
       heading.append(source('subject',work))
       cast.replaceChildren(...characters.map(character => {
         const link = source('character',character)
@@ -72,6 +79,7 @@ export function setupCatalog() {
     const keyword = input.value.trim()
     if (!keyword) return input.focus()
     load(async () => {
+      matches = []
       titles.replaceChildren()
       const {data} = await request('search/subjects?limit=10', {
         method:'POST', headers:{'Content-Type':'application/json'},
@@ -79,10 +87,10 @@ export function setupCatalog() {
       })
       for (const work of data) {
         const button = document.createElement('button')
-        button.textContent = work.name || work.name_cn
         button.onclick = () => showCast(work)
         titles.append(button)
       }
+      matches = data
       return data.length ? '' : '검색 결과 없음'
     })
   }
